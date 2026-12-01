@@ -29,3 +29,41 @@ test('처음 열면 대전역 3층 지도와 축척이 들어 있고 바로 지�
   await expect(page.getByRole('combobox', { name: '역사' })).toHaveValue('DJN');
   await expect(page.locator('[data-node-id]')).toHaveCount(2);
 });
+
+test('지점 패널에서 가는 방향별로 사진을 넣고 바꿀 수 있다', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('combobox', { name: '역사' })).toHaveValue('DJN');
+  await page.getByRole('button', { name: '지점 추가 (N)' }).click();
+  await clickMap(page, 175, 300);
+  await clickMap(page, 475, 300);
+  await clickMap(page, 475, 450);
+  // 구간이 없으면 안내
+  await page.getByRole('button', { name: '선택·이동 (V)' }).click();
+  await page.locator('[data-node-id="DJN-N001"]').click();
+  await expect(page.getByLabel('이 지점에서 출발하는 구간 사진')).toContainText('먼저 「구간 잇기」');
+
+  await page.getByRole('button', { name: '구간 잇기 (E)' }).click();
+  await page.locator('[data-node-id="DJN-N001"]').click();
+  await page.locator('[data-node-id="DJN-N002"]').click();
+  await page.locator('[data-node-id="DJN-N003"]').click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '선택·이동 (V)' }).click();
+
+  // N002에서 나가는 방향: N001 쪽(반대 방향), N003 쪽
+  await page.locator('[data-node-id="DJN-N002"]').click();
+  const out = page.getByLabel('이 지점에서 출발하는 구간 사진');
+  await expect(out.locator('li')).toHaveCount(2);
+  const toN003 = out.locator('li', { hasText: 'DJN-N003' });
+  await toN003.locator('input[type="file"]').setInputFiles('contract/v1.1/assets/TEST-A101.png');
+  await expect(toN003.locator('img')).toBeVisible();
+  await expect(toN003).toContainText('사진 바꾸기');
+  const toN001 = out.locator('li', { hasText: 'DJN-N001' });
+  await expect(toN001).toContainText('사진 없음');
+  // 바꾸기
+  await toN003.locator('input[type="file"]').setInputFiles('contract/v1.1/assets/TEST-A102.png');
+  await expect.poll(() => toN003.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  // 지도에 카메라 표시 1개, 구간 편집 화면에도 같은 사진
+  await expect(page.locator('.map-photo-marker')).toHaveCount(1);
+  await toN003.locator('.node-photo').click();
+  await expect(page.getByLabel('구간 사진').locator('img')).toBeVisible();
+});
