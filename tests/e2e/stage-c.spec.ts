@@ -10,8 +10,8 @@ const photoA = join(dir, 'a.png');
 copyFileSync('contract/v1.1/assets/TEST-A101.png', photoA);
 const photoB = join(dir, 'b.png');
 copyFileSync('contract/v1.1/assets/TEST-A102.png', photoB);
-const bulk = join(dir, 'QAS-E002.png');
-copyFileSync('contract/v1.1/assets/TEST-A103.png', bulk);
+const photoC = join(dir, 'c.png');
+copyFileSync('contract/v1.1/assets/TEST-A103.png', photoC);
 const wrongExt = join(dir, 'QAS-E001.jpg');
 writeFileSync(wrongExt, readFileSync('contract/v1.1/assets/TEST-A104.png'));
 
@@ -20,7 +20,7 @@ async function clickMap(page: Page, x: number, y: number) {
   await page.mouse.click(box.x + (x / 1400) * box.width, box.y + (y / 680) * box.height);
 }
 
-test('사진 연결·화살표·교체·일괄 연결, 새로고침 후 복원', async ({ page }) => {
+test('사진 연결·화살표·교체·지점에서 방향별 사진, 새로고침 후 복원', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('status').filter({ hasText: '이 브라우저에 저장됨' })).toBeVisible();
   await page.getByRole('button', { name: '+ 새 역사' }).click();
@@ -67,9 +67,10 @@ test('사진 연결·화살표·교체·일괄 연결, 새로고침 후 복원',
   await expect(panel.locator('.photo-arrow')).toHaveCount(0);
   await expect(panel.getByLabel('한국어')).toHaveValue('편의점 앞 통로');
 
-  // 일괄 연결: QAS-E002.png → 반대 방향 구간
-  await page.locator('input[type="file"][multiple]').setInputFiles([bulk]);
-  await expect(page.getByLabel('일괄 연결 결과')).toContainText('1개 연결');
+  // 지점 패널에서 반대 방향(QAS-N002 → QAS-N001) 사진 넣기
+  await page.locator('[data-node-id="QAS-N002"]').click();
+  await page.getByLabel('이 지점에서 출발하는 구간 사진').locator('input[type="file"]').setInputFiles(photoC);
+  await expect(page.getByLabel('이 지점에서 출발하는 구간 사진').locator('img')).toHaveCount(1);
   await expect(page.locator('.edge-item', { hasText: 'QAS-E002' })).toContainText('미완성');
 
   // 지도 위 사진 표시와 지점별 사진 목록

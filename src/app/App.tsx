@@ -25,7 +25,7 @@ import { useObjectUrl } from '../ui/workspace/useObjectUrl';
 import { usePersistence } from '../ui/workspace/usePersistence';
 import { useAssetUrls } from '../ui/workspace/useAssetUrls';
 import { PhotoPanel } from '../ui/panels/PhotoPanel';
-import { attachEdgePhoto, detachEdgePhoto, planBulkPhotoLink, setEdgeArrow, setEdgePhotoAlt } from '../domain/editor/photos';
+import { attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt } from '../domain/editor/photos';
 import { browserDecode, inspectRasterFile } from '../exchange/rasterFile';
 import { guideMissing } from '../domain/guideStatus';
 import { initialWorkspaces, putWorkspace, type WorkspacesState } from '../ui/workspace/workspaces';
@@ -73,7 +73,6 @@ export function App() {
   const photoAsset = selectedEdge?.guide.photo ? (data.assets.find((a) => a.id === selectedEdge.guide.photo!.assetId) ?? null) : null;
   const assetUrls = useAssetUrls(ws);
   const photoUrl = photoAsset ? (assetUrls.get(photoAsset.id) ?? null) : null;
-  const [bulkReport, setBulkReport] = useState<string[] | null>(null);
   const [screen, setScreen] = useState<'edit' | 'preview'>('edit');
   const [previewCaseId, setPreviewCaseId] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<number | null>(null);
@@ -163,32 +162,6 @@ export function App() {
     if (!res.ok) return setNotice({ kind: 'error', text: res.message });
     setState((s) => putWorkspace(s, res.value.ws));
     setNotice(res.value.arrowRemoved ? { kind: 'info', text: '사진을 바꿔서 화살표를 지웠습니다. 새 사진에 다시 넣어 주세요.' } : null);
-  }
-
-  async function bulkLink(files: File[]) {
-    const plan = planBulkPhotoLink(data, files.map((f) => f.name));
-    const report: string[] = [];
-    let cur = ws;
-    let linked = 0;
-    for (const m of plan.matches) {
-      const file = files.find((f) => f.name === m.fileName)!;
-      const r = await inspectRasterFile(file, browserDecode);
-      if (!r.ok) {
-        report.push(`${m.fileName}: ${r.problems.join(' ')}`);
-        continue;
-      }
-      const res = attachEdgePhoto(cur, m.edgeId, { bytes: new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: r.mimeType }), mimeType: r.mimeType, ext: r.ext, width: r.width, height: r.height, contentHash: r.contentHash, byteLength: r.byteLength });
-      if (!res.ok) {
-        report.push(`${m.fileName}: ${res.message}`);
-        continue;
-      }
-      cur = res.value.ws;
-      linked++;
-    }
-    if (cur !== ws) setState((s) => putWorkspace(s, cur));
-    for (const f of plan.duplicates) report.push(`${f}: 같은 구간에 파일이 여러 개라 건너뜀`);
-    for (const f of plan.unmatched) report.push(`${f}: 이름에 맞는 구간 없음`);
-    setBulkReport([`${linked}개 연결`, ...report]);
   }
 
   const nodeName = (id: string) => {
@@ -411,32 +384,6 @@ export function App() {
               ))}
           </ul>
         </section>
-        {data.edges.length > 0 && (
-          <section className="stack">
-            <h2>사진 일괄 연결</h2>
-            <p className="muted small">파일 이름을 구간 ID(DJN-E001.jpg) 또는 출발-도착 지점(DJN-N001-N002.jpg)으로 맞추면 해당 방향 구간에 연결됩니다.</p>
-            <label className="file-btn">
-              사진 여러 장 선택
-              <input
-                type="file"
-                multiple
-                accept="image/png,image/jpeg,image/webp"
-                onChange={(e) => {
-                  const fs = [...(e.target.files ?? [])];
-                  e.target.value = '';
-                  if (fs.length) void bulkLink(fs);
-                }}
-              />
-            </label>
-            {bulkReport && (
-              <ul className="bulk-report" role="status" aria-label="일괄 연결 결과">
-                {bulkReport.map((l) => (
-                  <li key={l}>{l}</li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
           </>
         )}
       </nav>

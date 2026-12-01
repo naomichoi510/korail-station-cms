@@ -124,39 +124,3 @@ export function setEdgeArrow(ws: StationWorkspace, edgeId: string, arrow: { x: n
   const nextEdge = touchGuide(edge, { arrow: next });
   return ok(commit(ws, { ...data, edges: data.edges.map((e) => (e.id === edgeId ? nextEdge : e)) }));
 }
-
-export type BulkMatch = { fileName: string; edgeId: string };
-export type BulkPlan = { matches: BulkMatch[]; unmatched: string[]; duplicates: string[] };
-
-/**
- * 파일 이름으로 구간을 찾습니다. 허용 형식(확장자 제외, 대문자 그대로 비교·보정 없음):
- *  1) 구간 ID:            DJN-E001.jpg
- *  2) 출발-도착 지점 ID:   DJN-N001-N002.jpg  (= DJN-N001 → DJN-N002 방향 구간)
- *  3) 전체 지점 ID 쌍:     DJN-N001_DJN-N002.jpg
- * 같은 구간에 파일이 둘 이상이면 모두 제외하고 duplicates로 알립니다.
- */
-export function planBulkPhotoLink(data: Data, fileNames: readonly string[]): BulkPlan {
-  const sid = data.station.id;
-  const byId = new Map(data.edges.map((e) => [e.id, e]));
-  const byPair = new Map(data.edges.map((e) => [`${e.fromNodeId}>${e.toNodeId}`, e]));
-  const found: BulkMatch[] = [];
-  const unmatched: string[] = [];
-  for (const name of fileNames) {
-    const stem = name.replace(/\.[A-Za-z0-9]+$/, '');
-    let edge = byId.get(stem);
-    if (!edge) {
-      const m = new RegExp(`^(${sid}-N[0-9]{1,12})-(N[0-9]{1,12})$`).exec(stem);
-      if (m) edge = byPair.get(`${m[1]}>${sid}-${m[2]}`);
-    }
-    if (!edge) {
-      const m = /^([A-Z][A-Z0-9]*-N[0-9]{1,12})_([A-Z][A-Z0-9]*-N[0-9]{1,12})$/.exec(stem);
-      if (m) edge = byPair.get(`${m[1]}>${m[2]}`);
-    }
-    if (edge) found.push({ fileName: name, edgeId: edge.id });
-    else unmatched.push(name);
-  }
-  const counts = new Map<string, number>();
-  for (const f of found) counts.set(f.edgeId, (counts.get(f.edgeId) ?? 0) + 1);
-  const duplicates = found.filter((f) => counts.get(f.edgeId)! > 1).map((f) => f.fileName);
-  return { matches: found.filter((f) => counts.get(f.edgeId) === 1), unmatched, duplicates };
-}
