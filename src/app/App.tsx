@@ -29,6 +29,9 @@ import { attachEdgePhoto, detachEdgePhoto, planBulkPhotoLink, setEdgeArrow, setE
 import { browserDecode, inspectRasterFile } from '../exchange/rasterFile';
 import { guideMissing } from '../domain/guideStatus';
 import { initialWorkspaces, putWorkspace, type WorkspacesState } from '../ui/workspace/workspaces';
+import { BackupPanel, type PendingImport } from '../ui/panels/BackupPanel';
+import { exportDiagnosticJson, exportStationZip, importStationZip } from '../exchange/stationZip';
+import { downloadBytes, fileStamp } from '../ui/workspace/download';
 
 type Notice = { kind: 'error' | 'info'; text: string; references?: string[] } | null;
 
@@ -67,6 +70,64 @@ export function App() {
   const assetUrls = useAssetUrls(ws);
   const photoUrl = photoAsset ? (assetUrls.get(photoAsset.id) ?? null) : null;
   const [bulkReport, setBulkReport] = useState<string[] | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [pendingImport, setPendingImport] = useState<{ ws: StationWorkspace; info: PendingImport } | null>(null);
+  const [importProblems, setImportProblems] = useState<string[] | null>(null);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+
+  async function exportZip() {
+    setBackupBusy(true);
+    setBackupMessage(null);
+    try {
+      // TEST 번들 자산은 저장소에 Blob이 없을 수 있어 앱에 포함된 원본에서 읽습니다.
+      const zip = await exportStationZip(ws, async (a) => {
+        const url = isTest ? testAssetUrl(a.path) : null;
+        if (!url) return null;
+        const res = await fetch(url);
+        return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+      });
+      const sid = data.station.id;
+      downloadBytes(zip, `${sid}-${ws.draft.revision}-${fileStamp()}.zip`, 'application/zip');
+      setBackupMessage(`${sid} ZIP 백업을 내려받았습니다 (파일 ${data.assets.length}개).`);
+    } catch (e) {
+      setBackupMessage(null);
+      setImportProblems(null);
+      setNotice({ kind: 'error', text: `ZIP 백업 실패: ${(e as Error).message}` });
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function pickImportZip(file: File) {
+    setBackupBusy(true);
+    setPendingImport(null);
+    setImportProblems(null);
+    setBackupMessage(null);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const r = await importStationZip(bytes, { parser: new DOMParser(), decode: browserDecode });
+      if (!r.ok) return setImportProblems(r.problems);
+      const st = r.ws.draft.data.station;
+      setPendingImport({ ws: r.ws, info: { ...r.summary, stationName: st.name.ko, overwrites: state.stations.has(st.id) } });
+    } catch (e) {
+      setImportProblems([`파일을 읽을 수 없습니다: ${(e as Error).message}`]);
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  function confirmImport() {
+    if (!pendingImport) return;
+    const next = pendingImport.ws;
+    setState((s) => putWorkspace(s, next, true));
+    setFloorId(null);
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setPendingNodeId(null);
+    setPendingImport(null);
+    setNotice(null);
+    setBackupMessage(`${next.draft.data.station.id} 역사를 가져왔습니다. 이 브라우저에 저장합니다.`);
+  }
 
   async function pickPhoto(edgeId: string, file: File) {
     const r = await inspectRasterFile(file, browserDecode);
@@ -244,6 +305,21 @@ export function App() {
             setState((s) => putWorkspace(s, r.value));
             return null;
           }}
+        />
+        <BackupPanel
+          stationId={data.station.id}
+          busy={backupBusy}
+          pending={pendingImport?.info ?? null}
+          problems={importProblems}
+          message={backupMessage}
+          onExportZip={() => void exportZip()}
+          onExportJson={() => {
+            downloadBytes(exportDiagnosticJson(ws), `${data.station.id}-${ws.draft.revision}-diagnostic.json`, 'application/json');
+            setBackupMessage('진단용 JSON을 내려받았습니다. 사진·지도 파일이 없어 가져오기에는 쓸 수 없습니다.');
+          }}
+          onPickZip={(f) => void pickImportZip(f)}
+          onConfirmImport={confirmImport}
+          onCancelImport={() => setPendingImport(null)}
         />
         <section>
           <h2>구간 {floorEdges.length + interFloorEdges.length}개</h2>
@@ -445,7 +521,7 @@ export function App() {
           {floor?.viewBox && ` · 지도 범위 ${floor.viewBox.width}×${floor.viewBox.height}`}
           {floor && ` · 지점 ${floorNodes.length} · 구간 ${floorEdges.length}`}
         </span>
-        <span className="muted">좌표는 평면도 viewBox 단위로 저장되며 확대/이동과 무관합니다. 편집 내용은 이 브라우저에 자동 저장됩니다. 브라우저 저장소는 백업이 아니므로 ZIP 백업(D단계)을 함께 쓰세요.</span>
+        <span className="muted">좌표는 평면도 viewBox 단위로 저장되며 확대/이동과 무관합니다. 편집 내용은 이 브라우저에 자동 저장됩니다. 브라우저 저장소는 백업이 아니므로 왼쪽 「백업·가져오기」에서 ZIP 백업을 함께 쓰세요.</span>
       </footer>
     </div>
   );

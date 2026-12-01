@@ -23,7 +23,7 @@ export type SvgInspection =
  * 평면도 SVG 파일 검사 (가져오기 경계). 원문을 DOM에 주입하지 않고 DOMParser로 읽기만 합니다.
  * - 크기 5MB, UTF-8 XML, 루트 svg, viewBox·크기 쌍 규칙
  * - script·foreignObject·image 등 비허용 요소, on* 이벤트 속성, 외부 참조(href·url())·DOCTYPE/ENTITY 거부
- * 범용 sanitizer가 아니며 ZIP 경계 검사는 D단계에서 확장합니다.
+ * 범용 sanitizer가 아니며 ZIP 경계 검사는 exchange/safeZip.ts·stationZip.ts가 함께 맡습니다.
  */
 export async function inspectSvgFile(file: Blob, parser: DOMParser = new DOMParser()): Promise<SvgInspection> {
   const problems: string[] = [];
