@@ -170,3 +170,12 @@ button.link { background: none; border: 0; color: #2f6fde; padding: 0 4px; }
 .map-photo-marker { cursor: pointer; }
 .map-photo-preview { position: absolute; transform: translate(-50%, calc(-100% - 14px)); background: #fff; padding: 4px; border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); pointer-events: none; display: grid; gap: 2px; }
 .map-photo-preview img { width: 160px; height: auto; border-radius: 4px; }
+
+/* D단계: 백업·가져오기 */
+.row.wrap { flex-wrap: wrap; }
+.btn-link { background: none; border: none; color: #2f6fde; padding: 0; cursor: pointer; text-decoration: underline; }
+.warn-text { color: #8a4b00; font-size: 13px; }
+.import-confirm { border: 1px solid #e0b45a; background: #fff8e6; border-radius: 6px; padding: 8px; font-size: 13px; }
+.import-problems { border: 1px solid #e3a3a3; background: #fff1f1; border-radius: 6px; padding: 8px; font-size: 13px; }
+.import-problems ul { margin: 4px 0; padding-left: 18px; max-height: 220px; overflow: auto; word-break: break-all; }
+.file-btn:has(input:disabled) { opacity: 0.5; cursor: default; }
