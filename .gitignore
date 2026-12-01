@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+# 내부 설계 도면·실제 역 원본 자료는 저장소에 넣지 않습니다.
+private-data/
+*.pdf
+test-results/
+playwright-report/

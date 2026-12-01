@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "1.1",
+  "expectationFormat": "result-projection-v1",
+  "context": {
+    "purpose": "draft-preview",
+    "engineVersion": "fixture-1"
+  },
+  "cases": [
+    {
+      "id": "shortest",
+      "query": {
+        "stationId": "TEST",
+        "publicationVersion": null,
+        "origin": {
+          "kind": "qr",
+          "qrId": "TEST-QR001"
+        },
+        "destinationId": "TEST-D001",
+        "profile": "shortest"
+      },
+      "expected": {
+        "ok": true,
+        "edgeIds": [
+          "TEST-E001",
+          "TEST-E002",
+          "TEST-E003",
+          "TEST-E004"
+        ],
+        "cost": {
+          "value": 15,
+          "unit": "m"
+        }
+      }
+    },
+    {
+      "id": "avoidStairs",
+      "query": {
+        "stationId": "TEST",
+        "publicationVersion": null,
+        "origin": {
+          "kind": "qr",
+          "qrId": "TEST-QR001"
+        },
+        "destinationId": "TEST-D001",
+        "profile": "avoidStairs"
+      },
+      "expected": {
+        "ok": true,
+        "edgeIds": [
+          "TEST-E001",
+          "TEST-E005",
+          "TEST-E006",
+          "TEST-E007"
+        ],
+        "cost": {
+          "value": 17,
+          "unit": "m"
+        }
+      }
+    },
+    {
+      "id": "stepFree",
+      "query": {
+        "stationId": "TEST",
+        "publicationVersion": null,
+        "origin": {
+          "kind": "qr",
+          "qrId": "TEST-QR001"
+        },
+        "destinationId": "TEST-D001",
+        "profile": "stepFree"
+      },
+      "expected": {
+        "ok": true,
+        "edgeIds": [
+          "TEST-E001",
+          "TEST-E008",
+          "TEST-E009",
+          "TEST-E010"
+        ],
+        "cost": {
+          "value": 26,
+          "unit": "m"
+        }
+      }
+    },
+    {
+      "id": "same-node",
+      "query": {
+        "stationId": "TEST",
+        "publicationVersion": null,
+        "origin": {
+          "kind": "qr",
+          "qrId": "TEST-QR001"
+        },
+        "destinationId": "TEST-D002",
+        "profile": "shortest"
+      },
+      "expected": {
+        "ok": false,
+        "code": "same-node"
+      }
+    },
+    {
+      "id": "closed-lift",
+      "patch": {
+        "edgeId": "TEST-E009",
+        "status": "closed"
+      },
+      "query": {
+        "stationId": "TEST",
+        "publicationVersion": null,
+        "origin": {
+          "kind": "qr",
+          "qrId": "TEST-QR001"
+        },
+        "destinationId": "TEST-D001",
+        "profile": "stepFree"
+      },
+      "expected": {
+        "ok": false,
+        "code": "no-route"
+      }
+    },
+    {
+      "id": "unknown-qr",
+      "query": {
+        "stationId": "TEST",
+        "publicationVersion": null,
+        "origin": {
+          "kind": "qr",
+          "qrId": "TEST-QR999"
+        },
+        "destinationId": "TEST-D001",
+        "profile": "shortest"
+      },
+      "expected": {
+        "ok": false,
+        "code": "invalid-query"
+      }
+    },
+    {
+      "id": "inactive-qr",
+      "patch": {
+        "qrId": "TEST-QR001",
+        "status": "inactive"
+      },
+      "query": {
+        "stationId": "TEST",
+        "publicationVersion": null,
+        "origin": {
+          "kind": "qr",
+          "qrId": "TEST-QR001"
+        },
+        "destinationId": "TEST-D001",
+        "profile": "shortest"
+      },
+      "expected": {
+        "ok": false,
+        "code": "inactive-origin"
+      }
+    },
+    {
+      "id": "missing-distance",
+      "patch": {
+        "edgeId": "TEST-E009",
+        "distanceMeters": null
+      },
+      "query": {
+        "stationId": "TEST",
+        "publicationVersion": null,
+        "origin": {
+          "kind": "qr",
+          "qrId": "TEST-QR001"
+        },
+        "destinationId": "TEST-D001",
+        "profile": "stepFree"
+      },
+      "expected": {
+        "ok": false,
+        "code": "missing-cost"
+      }
+    }
+  ]
+}

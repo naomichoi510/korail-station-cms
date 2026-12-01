@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { DirectedEdge, Point, StationNode, ViewBox } from '../../contract';
+import {
+  fitViewport,
+  mapToScreen,
+  panBy,
+  quantizePoint,
+  screenToMap,
+  zoomAt,
+  type Size,
+  type Viewport,
+} from '../../domain/coords/viewport';
+
+export interface MapCanvasProps {
+  viewBox: ViewBox;
+  mapUrl: string | null;
+  nodes: readonly StationNode[];
+  edges: readonly DirectedEdge[];
+  selectedNodeId: string | null;
+  onSelectNode: (nodeId: string | null) => void;
+  onCursorChange: (mapPoint: Point | null) => void;
+  /** 층이 바뀔 때마다 다른 key를 주어 화면 상태(배율)를 초기화합니다. */
+  resetKey: string;
+}
+
+const KEY_PAN_PX = 48;
+const ZOOM_STEP = 1.25;
+
+const EDGE_COLORS: Record<DirectedEdge['kind'], string> = {
+  walkway: '#2f6fde',
+  stairs: '#d64545',
+  escalator: '#c27c0e',
+  elevator: '#1a9a6c',
+  ramp: '#7a4fd6',
+  door: '#4b5563',
+  other: '#6b7280',
+};
+
+/**
+ * 평면도(SVG 이미지)와 편집 오버레이(SVG)를 겹쳐 표시합니다.
+ * 원문 SVG는 <img>로만 표시하고 DOM에 주입하지 않습니다.
+ * 확대/이동 상태(Viewport)는 화면 전용이며 저장 좌표에 영향을 주지 않습니다.
+ */
+export function MapCanvas(props: MapCanvasProps) {
+  const { viewBox, mapUrl, nodes, edges, selectedNodeId, onSelectNode, onCursorChange, resetKey } = props;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<Size | null>(null);
+  const [viewport, setViewport] = useState<Viewport | null>(null);
+  const fittedKey = useRef<string | null>(null);
+  const drag = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect;
+      if (r) setSize({ width: r.width, height: r.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!size || size.width === 0 || size.height === 0) return;
+    if (fittedKey.current === resetKey && viewport) return;
+    fittedKey.current = resetKey;
+    setViewport(fitViewport(viewBox, size));
+  }, [size, resetKey, viewBox, viewport]);
+
+  const localPoint = useCallback((clientX: number, clientY: number): Point => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    return { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) };
+  }, []);
+
+  // wheel은 기본 스크롤을 막아야 하므로 passive:false로 직접 등록합니다.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const anchor = localPoint(e.clientX, e.clientY);
+      setViewport((v) => (v ? zoomAt(v, anchor, Math.exp(-e.deltaY * 0.0015)) : v));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [localPoint]);
+
+  const center = (): Point => ({ x: (size?.width ?? 0) / 2, y: (size?.height ?? 0) / 2 });
+  const zoomCenter = (factor: number) => setViewport((v) => (v ? zoomAt(v, center(), factor) : v));
+  const fit = () => size && setViewport(fitViewport(viewBox, size));
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    switch (e.key) {
+      case '+':
+      case '=':
+        zoomCenter(ZOOM_STEP);
+        break;
+      case '-':
+      case '_':
+        zoomCenter(1 / ZOOM_STEP);
+        break;
+      case '0':
+        fit();
+        break;
+      case 'ArrowLeft':
+        setViewport((v) => (v ? panBy(v, KEY_PAN_PX, 0) : v));
+        break;
+      case 'ArrowRight':
+        setViewport((v) => (v ? panBy(v, -KEY_PAN_PX, 0) : v));
+        break;
+      case 'ArrowUp':
+        setViewport((v) => (v ? panBy(v, 0, KEY_PAN_PX) : v));
+        break;
+      case 'ArrowDown':
+        setViewport((v) => (v ? panBy(v, 0, -KEY_PAN_PX) : v));
+        break;
+      case 'Escape':
+        onSelectNode(null);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (viewport) {
+      const p = screenToMap(localPoint(e.clientX, e.clientY), viewBox, viewport);
+      onCursorChange(quantizePoint(p));
+    }
+    const d = drag.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    d.moved = true;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    setViewport((v) => (v ? panBy(v, dx, dy) : v));
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (d && !d.moved && e.target === e.currentTarget) onSelectNode(null);
+  };
+
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+
+  return (
+    <div className="map-canvas-wrap">
+      <div
+        ref={containerRef}
+        className="map-canvas"
+        tabIndex={0}
+        role="application"
+        aria-label="평면도 편집 영역. 휠 또는 +, - 키로 확대/축소, 화살표 키로 이동, 0 키로 맞춤"
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerLeave={() => onCursorChange(null)}
+      >
+        {viewport && (
+          <>
+            {mapUrl ? (
+              <img
+                className="map-image"
+                src={mapUrl}
+                alt=""
+                draggable={false}
+                style={{
+                  width: viewBox.width,
+                  height: viewBox.height,
+                  transform: `translate(${viewport.tx}px, ${viewport.ty}px) scale(${viewport.scale})`,
+                }}
+              />
+            ) : (
+              <div className="map-missing">이 층에는 평면도가 없습니다. 약도(Geometry)는 만들 수 없습니다.</div>
+            )}
+            <svg className="map-overlay" aria-hidden="true">
+              <g transform={`translate(${viewport.tx} ${viewport.ty}) scale(${viewport.scale}) translate(${-viewBox.minX} ${-viewBox.minY})`}>
+                {edges.map((edge) =>
+                  edge.geometry.length >= 2 ? (
+                    <polyline
+                      key={edge.id}
+                      points={edge.geometry.map((p) => `${p.x},${p.y}`).join(' ')}
+                      fill="none"
+                      stroke={EDGE_COLORS[edge.kind]}
+                      strokeWidth={3}
+                      strokeOpacity={0.75}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  ) : null,
+                )}
+                {nodes.map((node) => {
+                  const selected = node.id === selectedNodeId;
+                  return (
+                    <g key={node.id} className="map-node">
+                      <circle
+                        cx={node.point.x}
+                        cy={node.point.y}
+                        r={(selected ? 9 : 7) / viewport.scale}
+                        fill={selected ? '#1d4ed8' : '#ffffff'}
+                        stroke="#1d4ed8"
+                        strokeWidth={2}
+                        vectorEffect="non-scaling-stroke"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => onSelectNode(node.id)}
+                      />
+                      <text
+                        x={node.point.x + 10 / viewport.scale}
+                        y={node.point.y - 10 / viewport.scale}
+                        fontSize={11 / viewport.scale}
+                        className="map-node-label"
+                      >
+                        {node.id}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            </svg>
+            {selectedNodeId && nodeById.get(selectedNodeId) && (
+              <SelectedMarker point={mapToScreen(nodeById.get(selectedNodeId)!.point, viewBox, viewport)} />
+            )}
+          </>
+        )}
+      </div>
+      <div className="map-toolbar" aria-label="지도 확대/축소">
+        <button type="button" onClick={() => zoomCenter(ZOOM_STEP)} aria-label="확대">+</button>
+        <button type="button" onClick={() => zoomCenter(1 / ZOOM_STEP)} aria-label="축소">−</button>
+        <button type="button" onClick={fit}>맞춤</button>
+        <span className="map-zoom">{viewport ? `${Math.round(viewport.scale * 100)}%` : ''}</span>
+      </div>
+    </div>
+  );
+}
+
+function SelectedMarker({ point }: { point: Point }) {
+  return <div className="map-selected-ring" style={{ left: point.x, top: point.y }} aria-hidden="true" />;
+}

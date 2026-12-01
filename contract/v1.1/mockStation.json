@@ -1,0 +1,1421 @@
+{
+  "kind": "draft",
+  "schemaVersion": "1.1",
+  "revision": "test-v11-r1",
+  "data": {
+    "station": {
+      "id": "TEST",
+      "name": {
+        "ko": "가상역",
+        "en": "Test station"
+      },
+      "operatingHours": null,
+      "revision": "r1",
+      "developmentOnly": true,
+      "verification": {
+        "status": "unverified",
+        "evidence": null
+      }
+    },
+    "categories": [
+      {
+        "id": "facilities",
+        "name": {
+          "ko": "편의시설",
+          "en": "Facilities"
+        },
+        "order": 0
+      },
+      {
+        "id": "train",
+        "name": {
+          "ko": "열차 타기",
+          "en": "Board train"
+        },
+        "order": 1
+      }
+    ],
+    "navigationEntries": [
+      {
+        "id": "restrooms-nursing",
+        "categoryId": "facilities",
+        "name": {
+          "ko": "화장실·수유실",
+          "en": "Restrooms / nursing room"
+        },
+        "order": 0,
+        "target": {
+          "kind": "destinations",
+          "destinationIds": [
+            "TEST-D001"
+          ]
+        },
+        "pendingDetail": {
+          "ko": "수유실 준비 중",
+          "en": "Nursing room unavailable"
+        },
+        "legacyMobileDestinationId": "restrooms"
+      },
+      {
+        "id": "find-platform",
+        "categoryId": "train",
+        "name": {
+          "ko": "승강장 찾기",
+          "en": "Find platform"
+        },
+        "order": 0,
+        "target": {
+          "kind": "tool",
+          "toolId": "platforms"
+        },
+        "pendingDetail": null,
+        "legacyMobileDestinationId": "train-boarding"
+      }
+    ],
+    "floors": [
+      {
+        "id": "TEST-F001",
+        "name": {
+          "ko": "1층",
+          "en": "Floor 1"
+        },
+        "order": 1,
+        "mapAssetId": "TEST-A001",
+        "viewBox": {
+          "minX": 0,
+          "minY": 0,
+          "width": 1000,
+          "height": 600
+        },
+        "metersPerUnit": null,
+        "scaleEvidenceRef": null,
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-F002",
+        "name": {
+          "ko": "2층",
+          "en": "Floor 2"
+        },
+        "order": 2,
+        "mapAssetId": "TEST-A002",
+        "viewBox": {
+          "minX": 0,
+          "minY": 0,
+          "width": 1000,
+          "height": 600
+        },
+        "metersPerUnit": null,
+        "scaleEvidenceRef": null,
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "id": "TEST-N001",
+        "floorId": "TEST-F001",
+        "name": {
+          "ko": "가상 지점 1",
+          "en": "Test node 1"
+        },
+        "point": {
+          "x": 100,
+          "y": 200
+        },
+        "roles": [
+          "qr"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-N002",
+        "floorId": "TEST-F001",
+        "name": {
+          "ko": "가상 지점 2",
+          "en": "Test node 2"
+        },
+        "point": {
+          "x": 300,
+          "y": 200
+        },
+        "roles": [
+          "junction"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-N003",
+        "floorId": "TEST-F001",
+        "name": {
+          "ko": "가상 지점 3",
+          "en": "Test node 3"
+        },
+        "point": {
+          "x": 500,
+          "y": 200
+        },
+        "roles": [
+          "connector"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-N004",
+        "floorId": "TEST-F001",
+        "name": {
+          "ko": "가상 지점 4",
+          "en": "Test node 4"
+        },
+        "point": {
+          "x": 500,
+          "y": 400
+        },
+        "roles": [
+          "connector"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-N005",
+        "floorId": "TEST-F001",
+        "name": {
+          "ko": "가상 지점 5",
+          "en": "Test node 5"
+        },
+        "point": {
+          "x": 700,
+          "y": 200
+        },
+        "roles": [
+          "connector"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-N006",
+        "floorId": "TEST-F002",
+        "name": {
+          "ko": "가상 지점 6",
+          "en": "Test node 6"
+        },
+        "point": {
+          "x": 500,
+          "y": 200
+        },
+        "roles": [
+          "connector"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-N007",
+        "floorId": "TEST-F002",
+        "name": {
+          "ko": "가상 지점 7",
+          "en": "Test node 7"
+        },
+        "point": {
+          "x": 500,
+          "y": 400
+        },
+        "roles": [
+          "connector"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-N008",
+        "floorId": "TEST-F002",
+        "name": {
+          "ko": "가상 지점 8",
+          "en": "Test node 8"
+        },
+        "point": {
+          "x": 700,
+          "y": 200
+        },
+        "roles": [
+          "connector"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-N009",
+        "floorId": "TEST-F002",
+        "name": {
+          "ko": "가상 지점 9",
+          "en": "Test node 9"
+        },
+        "point": {
+          "x": 900,
+          "y": 200
+        },
+        "roles": [
+          "destination"
+        ],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "TEST-E001",
+        "fromNodeId": "TEST-N001",
+        "toNodeId": "TEST-N002",
+        "kind": "walkway",
+        "reverseEdgeId": "TEST-E011",
+        "geometry": [
+          {
+            "x": 100,
+            "y": 200
+          },
+          {
+            "x": 300,
+            "y": 200
+          }
+        ],
+        "distanceMeters": {
+          "value": 4,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 1",
+            "en": "Test edge 1"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A101",
+            "assetRevision": "TEST-A101-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A101-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E002",
+        "fromNodeId": "TEST-N002",
+        "toNodeId": "TEST-N003",
+        "kind": "walkway",
+        "reverseEdgeId": null,
+        "geometry": [
+          {
+            "x": 300,
+            "y": 200
+          },
+          {
+            "x": 500,
+            "y": 200
+          }
+        ],
+        "distanceMeters": {
+          "value": 3,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 2",
+            "en": "Test edge 2"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A102",
+            "assetRevision": "TEST-A102-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A102-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E003",
+        "fromNodeId": "TEST-N003",
+        "toNodeId": "TEST-N006",
+        "kind": "stairs",
+        "reverseEdgeId": null,
+        "geometry": [],
+        "distanceMeters": {
+          "value": 4,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": false,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 3",
+            "en": "Test edge 3"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A103",
+            "assetRevision": "TEST-A103-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A103-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E004",
+        "fromNodeId": "TEST-N006",
+        "toNodeId": "TEST-N009",
+        "kind": "walkway",
+        "reverseEdgeId": null,
+        "geometry": [
+          {
+            "x": 500,
+            "y": 200
+          },
+          {
+            "x": 900,
+            "y": 200
+          }
+        ],
+        "distanceMeters": {
+          "value": 4,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 4",
+            "en": "Test edge 4"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A104",
+            "assetRevision": "TEST-A104-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A104-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E005",
+        "fromNodeId": "TEST-N002",
+        "toNodeId": "TEST-N005",
+        "kind": "walkway",
+        "reverseEdgeId": null,
+        "geometry": [
+          {
+            "x": 300,
+            "y": 200
+          },
+          {
+            "x": 700,
+            "y": 200
+          }
+        ],
+        "distanceMeters": {
+          "value": 5,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 5",
+            "en": "Test edge 5"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A105",
+            "assetRevision": "TEST-A105-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A105-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E006",
+        "fromNodeId": "TEST-N005",
+        "toNodeId": "TEST-N008",
+        "kind": "escalator",
+        "reverseEdgeId": null,
+        "geometry": [],
+        "distanceMeters": {
+          "value": 5,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": false,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 6",
+            "en": "Test edge 6"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A106",
+            "assetRevision": "TEST-A106-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A106-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E007",
+        "fromNodeId": "TEST-N008",
+        "toNodeId": "TEST-N009",
+        "kind": "walkway",
+        "reverseEdgeId": null,
+        "geometry": [
+          {
+            "x": 700,
+            "y": 200
+          },
+          {
+            "x": 900,
+            "y": 200
+          }
+        ],
+        "distanceMeters": {
+          "value": 3,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 7",
+            "en": "Test edge 7"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A107",
+            "assetRevision": "TEST-A107-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A107-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E008",
+        "fromNodeId": "TEST-N002",
+        "toNodeId": "TEST-N004",
+        "kind": "walkway",
+        "reverseEdgeId": null,
+        "geometry": [
+          {
+            "x": 300,
+            "y": 200
+          },
+          {
+            "x": 500,
+            "y": 400
+          }
+        ],
+        "distanceMeters": {
+          "value": 6,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 8",
+            "en": "Test edge 8"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A108",
+            "assetRevision": "TEST-A108-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A108-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E009",
+        "fromNodeId": "TEST-N004",
+        "toNodeId": "TEST-N007",
+        "kind": "elevator",
+        "reverseEdgeId": null,
+        "geometry": [],
+        "distanceMeters": {
+          "value": 8,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 9",
+            "en": "Test edge 9"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A109",
+            "assetRevision": "TEST-A109-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A109-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E010",
+        "fromNodeId": "TEST-N007",
+        "toNodeId": "TEST-N009",
+        "kind": "walkway",
+        "reverseEdgeId": null,
+        "geometry": [
+          {
+            "x": 500,
+            "y": 400
+          },
+          {
+            "x": 900,
+            "y": 200
+          }
+        ],
+        "distanceMeters": {
+          "value": 8,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 10",
+            "en": "Test edge 10"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A110",
+            "assetRevision": "TEST-A110-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A110-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-E011",
+        "fromNodeId": "TEST-N002",
+        "toNodeId": "TEST-N001",
+        "kind": "walkway",
+        "reverseEdgeId": "TEST-E001",
+        "geometry": [
+          {
+            "x": 300,
+            "y": 200
+          },
+          {
+            "x": 100,
+            "y": 200
+          }
+        ],
+        "distanceMeters": {
+          "value": 4,
+          "source": "synthetic",
+          "evidenceRef": null
+        },
+        "estimatedSeconds": null,
+        "stepFree": true,
+        "wheelchairVerified": false,
+        "status": "open",
+        "guide": {
+          "title": {
+            "ko": "테스트 구간 11",
+            "en": "Test edge 11"
+          },
+          "instruction": {
+            "ko": "합성 안내: 표시된 방향을 확인하세요.",
+            "en": "Synthetic guide: check the indicated direction."
+          },
+          "requiredPhoto": "가상 테스트 이미지. 실제 촬영 요구 아님.",
+          "landmark": null,
+          "photo": {
+            "assetId": "TEST-A111",
+            "assetRevision": "TEST-A111-r1",
+            "alt": {
+              "ko": "합성 테스트 이미지",
+              "en": "Synthetic test image"
+            }
+          },
+          "arrow": {
+            "x": 0.5,
+            "y": 0.5,
+            "rotation": 0,
+            "photoRevision": "TEST-A111-r1"
+          },
+          "direction": null,
+          "stepMap": null,
+          "revision": "r1",
+          "developmentOnly": true,
+          "verification": {
+            "status": "unverified",
+            "evidence": null
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      }
+    ],
+    "destinations": [
+      {
+        "id": "TEST-D001",
+        "nodeId": "TEST-N009",
+        "name": {
+          "ko": "가상 화장실",
+          "en": "Test restroom"
+        },
+        "description": {
+          "ko": "테스트 목적지",
+          "en": "Synthetic destination"
+        },
+        "platformNumber": null,
+        "arrivalPhoto": {
+          "assetId": "TEST-A202",
+          "assetRevision": "TEST-A202-r1",
+          "alt": {
+            "ko": "합성 테스트 이미지",
+            "en": "Synthetic test image"
+          }
+        },
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-D002",
+        "nodeId": "TEST-N001",
+        "name": {
+          "ko": "가상 출발점 목적지",
+          "en": "Test origin destination"
+        },
+        "description": {
+          "ko": "동일 지점 테스트",
+          "en": "Same-node test"
+        },
+        "platformNumber": null,
+        "arrivalPhoto": null,
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      }
+    ],
+    "qrLocations": [
+      {
+        "id": "TEST-QR001",
+        "nodeId": "TEST-N001",
+        "label": {
+          "ko": "가상 QR",
+          "en": "Test QR"
+        },
+        "description": {
+          "ko": "테스트 전용",
+          "en": "Synthetic only"
+        },
+        "facingDegrees": 0,
+        "status": "active",
+        "photo": {
+          "assetId": "TEST-A201",
+          "assetRevision": "TEST-A201-r1",
+          "alt": {
+            "ko": "합성 테스트 이미지",
+            "en": "Synthetic test image"
+          }
+        },
+        "aliases": [
+          {
+            "ko": "가상 위치",
+            "en": "Test location"
+          }
+        ],
+        "legacyOriginIds": [],
+        "signName": null,
+        "landmarks": [],
+        "revision": "r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      }
+    ],
+    "assets": [
+      {
+        "id": "TEST-A001",
+        "kind": "floorMap",
+        "path": "assets/TEST-A001.svg",
+        "mimeType": "image/svg+xml",
+        "contentHash": "ce6c28f3fa862b75c2bb276d26589f67dcf52d4d77e1fd52cb770e1f830f60b2",
+        "byteLength": 378,
+        "width": 1000,
+        "height": 600,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A001-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A002",
+        "kind": "floorMap",
+        "path": "assets/TEST-A002.svg",
+        "mimeType": "image/svg+xml",
+        "contentHash": "3d9d19712c539857e2633bbec635a8568c47566d228e72ccd1206e4101659b84",
+        "byteLength": 378,
+        "width": 1000,
+        "height": 600,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A002-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A101",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A101.png",
+        "mimeType": "image/png",
+        "contentHash": "3fd481c48f1ae70cbba5c627bf86cf0c57791cf5c00317554c763eee65c1e2ec",
+        "byteLength": 6042,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A101-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A102",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A102.png",
+        "mimeType": "image/png",
+        "contentHash": "5f7e226977207f0663d6f5cf9ef91b725494d115215d40a77a0fe7ce3925e71f",
+        "byteLength": 6189,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A102-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A103",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A103.png",
+        "mimeType": "image/png",
+        "contentHash": "268e8a09a7aed9ccf76f2ce744a01115e0f5f0c040feeeb3cb580ba2e31764b9",
+        "byteLength": 6186,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A103-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A104",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A104.png",
+        "mimeType": "image/png",
+        "contentHash": "96b645d23d549aae37099adc21208fa57743f4c4ed36429909422f4cb977e3db",
+        "byteLength": 6152,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A104-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A105",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A105.png",
+        "mimeType": "image/png",
+        "contentHash": "8e6eb5a71b5917cd704d95a27681d1b2b58aebaff85670352086e4e9a1c9e670",
+        "byteLength": 6186,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A105-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A106",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A106.png",
+        "mimeType": "image/png",
+        "contentHash": "095713486a6fb787606482435cb5d7e64761e9fee819ca497c594af010499cc7",
+        "byteLength": 6202,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A106-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A107",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A107.png",
+        "mimeType": "image/png",
+        "contentHash": "1a31f2c93299e241fa70c55838b9193496430b48808ad533439153591e191e98",
+        "byteLength": 6141,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A107-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A108",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A108.png",
+        "mimeType": "image/png",
+        "contentHash": "045e4c452d1d5779349eaefe30d61efafebbec93d45680502ed661cc80be4bb5",
+        "byteLength": 6199,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A108-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A109",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A109.png",
+        "mimeType": "image/png",
+        "contentHash": "629e2f3675557aadd7c4ca3ec1fb7e362c2f0b2a05e6d4faef7eced8629935ef",
+        "byteLength": 6198,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A109-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A110",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A110.png",
+        "mimeType": "image/png",
+        "contentHash": "2fe2b68668e1bc89f78ba458b8090c9751401c30ea1519c148d0332c1afe0b9f",
+        "byteLength": 6050,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A110-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A111",
+        "kind": "guidePhoto",
+        "path": "assets/TEST-A111.png",
+        "mimeType": "image/png",
+        "contentHash": "96f1df1576404b8bb5372f27953e49db3c8c884c83d14f18cf6b6f72fe90feb1",
+        "byteLength": 5899,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A111-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A201",
+        "kind": "originPhoto",
+        "path": "assets/TEST-A201.png",
+        "mimeType": "image/png",
+        "contentHash": "cd051f82afbd2377a29f32ade8d80628c1aa3ef6ad16f01d1cdb6d91d2050798",
+        "byteLength": 6181,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A201-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      },
+      {
+        "id": "TEST-A202",
+        "kind": "arrivalPhoto",
+        "path": "assets/TEST-A202.png",
+        "mimeType": "image/png",
+        "contentHash": "4da0db990ac08672d0092fc3d34193883543422f05909b9998c5d6cb0c5106bc",
+        "byteLength": 6146,
+        "width": 640,
+        "height": 480,
+        "source": "synthetic",
+        "usageApproval": {
+          "status": "pending",
+          "evidenceRef": null
+        },
+        "revision": "TEST-A202-r1",
+        "developmentOnly": true,
+        "verification": {
+          "status": "unverified",
+          "evidence": null
+        }
+      }
+    ]
+  }
+}

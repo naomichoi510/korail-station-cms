@@ -1,0 +1,2197 @@
+{
+  "schemaVersion": "1.1",
+  "purpose": "contract-reference-only",
+  "idCases": [
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "A",
+      "valid": true
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "TEST",
+      "valid": true
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "A111111111111111",
+      "valid": true
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "A1111111111111111",
+      "valid": false
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "1A",
+      "valid": false
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "test",
+      "valid": false
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "",
+      "valid": false
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": " TEST",
+      "valid": false
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "TEST\n",
+      "valid": false
+    },
+    {
+      "kind": "station",
+      "stationId": "TEST",
+      "value": "ＴＥＳＴ",
+      "valid": false
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-F001",
+      "valid": true
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-F0",
+      "valid": true
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-F999999999999",
+      "valid": true
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-F9999999999999",
+      "valid": false
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "OTHER-F001",
+      "valid": false
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-F",
+      "valid": false
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-f001",
+      "valid": false
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-F1a",
+      "valid": false
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-F-1",
+      "valid": false
+    },
+    {
+      "kind": "F",
+      "stationId": "TEST",
+      "value": "TEST-F001 ",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-N001",
+      "valid": true
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-N0",
+      "valid": true
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-N999999999999",
+      "valid": true
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-N9999999999999",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "OTHER-N001",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-N",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-n001",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-N1a",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-N-1",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "value": "TEST-N001 ",
+      "valid": false
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-E001",
+      "valid": true
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-E0",
+      "valid": true
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-E999999999999",
+      "valid": true
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-E9999999999999",
+      "valid": false
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "OTHER-E001",
+      "valid": false
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-E",
+      "valid": false
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-e001",
+      "valid": false
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-E1a",
+      "valid": false
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-E-1",
+      "valid": false
+    },
+    {
+      "kind": "E",
+      "stationId": "TEST",
+      "value": "TEST-E001 ",
+      "valid": false
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-D001",
+      "valid": true
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-D0",
+      "valid": true
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-D999999999999",
+      "valid": true
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-D9999999999999",
+      "valid": false
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "OTHER-D001",
+      "valid": false
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-D",
+      "valid": false
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-d001",
+      "valid": false
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-D1a",
+      "valid": false
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-D-1",
+      "valid": false
+    },
+    {
+      "kind": "D",
+      "stationId": "TEST",
+      "value": "TEST-D001 ",
+      "valid": false
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-A001",
+      "valid": true
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-A0",
+      "valid": true
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-A999999999999",
+      "valid": true
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-A9999999999999",
+      "valid": false
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "OTHER-A001",
+      "valid": false
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-A",
+      "valid": false
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-a001",
+      "valid": false
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-A1a",
+      "valid": false
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-A-1",
+      "valid": false
+    },
+    {
+      "kind": "A",
+      "stationId": "TEST",
+      "value": "TEST-A001 ",
+      "valid": false
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "train",
+      "valid": true
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "restrooms-nursing",
+      "valid": true
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "0",
+      "valid": true
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": true
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": false
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "Train",
+      "valid": false
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "-a",
+      "valid": false
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "a-",
+      "valid": false
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "a--b",
+      "valid": false
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "a b",
+      "valid": false
+    },
+    {
+      "kind": "slug",
+      "stationId": "TEST",
+      "value": "",
+      "valid": false
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "DJ-01",
+      "valid": true
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "TEST-QR001",
+      "valid": true
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "A-11111111111111111111111111111111111111111111111111111111111111",
+      "valid": true
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "A-111111111111111111111111111111111111111111111111111111111111111",
+      "valid": false
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "TEST",
+      "valid": false
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "123",
+      "valid": false
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "test-qr001",
+      "valid": false
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "TEST--QR001",
+      "valid": false
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": " TEST-QR001",
+      "valid": false
+    },
+    {
+      "kind": "qr",
+      "stationId": "TEST",
+      "value": "TEST-QR001\n",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "A111111111111111",
+      "value": "A111111111111111-N999999999999",
+      "valid": true
+    }
+  ],
+  "dateCases": [
+    {
+      "value": "2026-11-29T09:00:00Z",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "2026-11-29T09:00:00+09:00",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "2026-11-29T09:00:00+00:00",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "2026-11-29T09:00:00.1Z",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "2026-11-29T09:00:00.12Z",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "2026-11-29T09:00:00.123Z",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "2000-02-29T00:00:00Z",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "2024-02-29T23:59:59-23:59",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "0001-01-01T00:00:00Z",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "9999-12-31T23:59:59Z",
+      "publishedAt": false,
+      "valid": true
+    },
+    {
+      "value": "1900-02-29T00:00:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-02-29T00:00:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-04-31T00:00:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-13-01T00:00:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "0000-01-01T00:00:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T24:00:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T23:59:60Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:60:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00-00:00",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00+24:00",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00+00:60",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00+0900",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00.1234Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00.Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29t09:00:00z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29 09:00:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": " 2026-11-29T09:00:00Z",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00Z\n",
+      "publishedAt": false,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T00:00:00Z",
+      "publishedAt": true,
+      "valid": true
+    },
+    {
+      "value": "2026-11-29T00:00:00.123Z",
+      "publishedAt": true,
+      "valid": true
+    },
+    {
+      "value": "2026-11-29T00:00:00+00:00",
+      "publishedAt": true,
+      "valid": false
+    },
+    {
+      "value": "2026-11-29T09:00:00+09:00",
+      "publishedAt": true,
+      "valid": false
+    }
+  ],
+  "publicTextFields": {
+    "Station": {
+      "name": false,
+      "operatingHours": true
+    },
+    "Category": {
+      "name": false
+    },
+    "NavigationEntry": {
+      "name": false,
+      "pendingDetail": true
+    },
+    "Floor": {
+      "name": false
+    },
+    "StationNode": {
+      "name": false
+    },
+    "Destination": {
+      "name": false,
+      "description": false
+    },
+    "QrLocation": {
+      "label": false,
+      "description": false,
+      "signName": true,
+      "aliases[]": false,
+      "landmarks[]": false
+    },
+    "EdgeGuide": {
+      "title": false,
+      "instruction": false,
+      "landmark": true
+    },
+    "PhotoRef": {
+      "alt": false
+    },
+    "ContentTarget": {
+      "text": false
+    }
+  },
+  "publicTextCases": [
+    {
+      "model": "Station",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "Station",
+      "field": "name",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "Station",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "Station",
+      "field": "name",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "Station",
+      "field": "operatingHours",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "Station",
+      "field": "operatingHours",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "Station",
+      "field": "operatingHours",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "Station",
+      "field": "operatingHours",
+      "value": null,
+      "valid": true
+    },
+    {
+      "model": "Category",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "Category",
+      "field": "name",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "Category",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "Category",
+      "field": "name",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "NavigationEntry",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "NavigationEntry",
+      "field": "name",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "NavigationEntry",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "NavigationEntry",
+      "field": "name",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "NavigationEntry",
+      "field": "pendingDetail",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "NavigationEntry",
+      "field": "pendingDetail",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "NavigationEntry",
+      "field": "pendingDetail",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "NavigationEntry",
+      "field": "pendingDetail",
+      "value": null,
+      "valid": true
+    },
+    {
+      "model": "Floor",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "Floor",
+      "field": "name",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "Floor",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "Floor",
+      "field": "name",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "StationNode",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "StationNode",
+      "field": "name",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "StationNode",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "StationNode",
+      "field": "name",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "Destination",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "Destination",
+      "field": "name",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "Destination",
+      "field": "name",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "Destination",
+      "field": "name",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "Destination",
+      "field": "description",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "Destination",
+      "field": "description",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "Destination",
+      "field": "description",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "Destination",
+      "field": "description",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "label",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "QrLocation",
+      "field": "label",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "label",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "label",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "description",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "QrLocation",
+      "field": "description",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "description",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "description",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "signName",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "QrLocation",
+      "field": "signName",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "signName",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "signName",
+      "value": null,
+      "valid": true
+    },
+    {
+      "model": "QrLocation",
+      "field": "aliases[]",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "QrLocation",
+      "field": "aliases[]",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "aliases[]",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "aliases[]",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "landmarks[]",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "QrLocation",
+      "field": "landmarks[]",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "landmarks[]",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "QrLocation",
+      "field": "landmarks[]",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "title",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "title",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "title",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "title",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "instruction",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "instruction",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "instruction",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "instruction",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "landmark",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "landmark",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "landmark",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "EdgeGuide",
+      "field": "landmark",
+      "value": null,
+      "valid": true
+    },
+    {
+      "model": "PhotoRef",
+      "field": "alt",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "PhotoRef",
+      "field": "alt",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "PhotoRef",
+      "field": "alt",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "PhotoRef",
+      "field": "alt",
+      "value": null,
+      "valid": false
+    },
+    {
+      "model": "ContentTarget",
+      "field": "text",
+      "value": {
+        "ko": "합성 문구",
+        "en": "Synthetic text"
+      },
+      "valid": true
+    },
+    {
+      "model": "ContentTarget",
+      "field": "text",
+      "value": {
+        "ko": " ",
+        "en": "Synthetic text"
+      },
+      "valid": false
+    },
+    {
+      "model": "ContentTarget",
+      "field": "text",
+      "value": {
+        "ko": "합성 문구",
+        "en": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "ContentTarget",
+      "field": "text",
+      "value": null,
+      "valid": false
+    }
+  ],
+  "draftListCases": [
+    {
+      "roles": [],
+      "qrReferenced": false,
+      "destinationReferenced": false,
+      "destinationIds": [],
+      "destinationTarget": true,
+      "structurallyValid": true,
+      "rolesReady": true,
+      "targetReady": false
+    },
+    {
+      "roles": [],
+      "qrReferenced": true,
+      "destinationReferenced": false,
+      "destinationIds": [
+        "TEST-D001"
+      ],
+      "destinationTarget": true,
+      "structurallyValid": true,
+      "rolesReady": false,
+      "targetReady": true
+    },
+    {
+      "roles": [
+        "qr"
+      ],
+      "qrReferenced": true,
+      "destinationReferenced": true,
+      "destinationIds": [
+        "TEST-D001"
+      ],
+      "destinationTarget": true,
+      "structurallyValid": true,
+      "rolesReady": false,
+      "targetReady": true
+    },
+    {
+      "roles": [
+        "qr",
+        "destination"
+      ],
+      "qrReferenced": true,
+      "destinationReferenced": true,
+      "destinationIds": [
+        "TEST-D001"
+      ],
+      "destinationTarget": true,
+      "structurallyValid": true,
+      "rolesReady": true,
+      "targetReady": true
+    },
+    {
+      "roles": [],
+      "qrReferenced": false,
+      "destinationReferenced": true,
+      "destinationIds": [],
+      "destinationTarget": false,
+      "structurallyValid": true,
+      "rolesReady": false,
+      "targetReady": true
+    },
+    {
+      "roles": [
+        "qr",
+        "qr"
+      ],
+      "qrReferenced": true,
+      "destinationReferenced": false,
+      "destinationIds": [],
+      "destinationTarget": false,
+      "structurallyValid": false,
+      "rolesReady": null,
+      "targetReady": null
+    }
+  ],
+  "svgCases": [
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\"/>",
+      "dimensions": {
+        "width": null,
+        "height": null
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": true
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0,0,100,50\" width=\"200px\" height=\"100\"/>",
+      "dimensions": {
+        "width": 200,
+        "height": 100
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": true
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-10 -5 100 50\" width=\"100\" height=\"50\"/>",
+      "dimensions": {
+        "width": 100,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": -10,
+        "minY": -5,
+        "width": 100,
+        "height": 50
+      },
+      "valid": true
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" width=\"100\" height=\"50\"/>",
+      "dimensions": {
+        "width": 100,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": true
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" width=\"100\" height=\"50\"/>",
+      "dimensions": {
+        "width": null,
+        "height": null
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\"/>",
+      "dimensions": {
+        "width": 100,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" width=\"100\"/>",
+      "dimensions": {
+        "width": 100,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" width=\"100\" height=\"50\"/>",
+      "dimensions": {
+        "width": 100,
+        "height": null
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" width=\"100\" height=\"50\"/>",
+      "dimensions": {
+        "width": 101,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" width=\"100%\" height=\"50\"/>",
+      "dimensions": {
+        "width": 100,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" width=\"0\" height=\"50\"/>",
+      "dimensions": {
+        "width": 0,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" width=\"-1\" height=\"50\"/>",
+      "dimensions": {
+        "width": -1,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"/>",
+      "dimensions": {
+        "width": 100,
+        "height": 50
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 0 50\"/>",
+      "dimensions": {
+        "width": null,
+        "height": null
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100\"/>",
+      "dimensions": {
+        "width": null,
+        "height": null
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 NaN\"/>",
+      "dimensions": {
+        "width": null,
+        "height": null
+      },
+      "floorViewBox": {
+        "minX": 0,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\"/>",
+      "dimensions": {
+        "width": null,
+        "height": null
+      },
+      "floorViewBox": {
+        "minX": 1,
+        "minY": 0,
+        "width": 100,
+        "height": 50
+      },
+      "valid": false
+    },
+    {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\"/>",
+      "dimensions": {
+        "width": null,
+        "height": null
+      },
+      "floorViewBox": null,
+      "valid": false
+    }
+  ],
+  "errorPriority": [
+    {
+      "stage": "structure",
+      "codes": [
+        "invalid-schema",
+        "invalid-reference"
+      ]
+    },
+    {
+      "stage": "query",
+      "codes": [
+        "invalid-query"
+      ]
+    },
+    {
+      "stage": "access",
+      "codes": [
+        "version-unavailable",
+        "not-approved",
+        "closure-status-unavailable"
+      ]
+    },
+    {
+      "stage": "origin",
+      "codes": [
+        "inactive-origin"
+      ]
+    },
+    {
+      "stage": "same-node",
+      "codes": [
+        "same-node"
+      ]
+    },
+    {
+      "stage": "routing",
+      "codes": [
+        "missing-cost",
+        "no-route"
+      ]
+    },
+    {
+      "stage": "presentation",
+      "codes": [
+        "asset-unavailable",
+        "guide-incomplete"
+      ]
+    }
+  ],
+  "issueCodes": {
+    "invalid-schema": [
+      "schema.version",
+      "schema.envelope",
+      "schema.required",
+      "schema.type",
+      "schema.unknown-field",
+      "id.syntax",
+      "id.duplicate",
+      "value.range",
+      "value.precision",
+      "date.invalid",
+      "media.mime",
+      "media.dimensions",
+      "media.svg",
+      "file.path",
+      "file.hash",
+      "file.length",
+      "geometry.invalid"
+    ],
+    "invalid-reference": [
+      "ref.missing",
+      "ref.station",
+      "ref.kind",
+      "ref.reverse",
+      "ref.revision"
+    ],
+    "invalid-query": [
+      "query.invalid",
+      "query.origin-count",
+      "query.origin-unknown",
+      "query.destination-unknown",
+      "query.profile",
+      "query.direct-node"
+    ],
+    "version-unavailable": [
+      "version.snapshot",
+      "version.engine"
+    ],
+    "not-approved": [
+      "approval.trust",
+      "approval.development",
+      "approval.verification",
+      "approval.usage",
+      "approval.evidence",
+      "approval.role",
+      "approval.target-empty",
+      "approval.text",
+      "approval.cost"
+    ],
+    "closure-status-unavailable": [
+      "closure.unavailable"
+    ],
+    "inactive-origin": [
+      "origin.inactive"
+    ],
+    "same-node": [
+      "route.same-node"
+    ],
+    "missing-cost": [
+      "route.missing-cost"
+    ],
+    "no-route": [
+      "route.no-route"
+    ],
+    "asset-unavailable": [
+      "asset.missing",
+      "asset.revision",
+      "asset.map"
+    ],
+    "guide-incomplete": [
+      "guide.photo-missing",
+      "guide.text-missing"
+    ]
+  },
+  "errorCases": [
+    {
+      "stage": "structure",
+      "codes": [
+        "invalid-reference",
+        "invalid-schema"
+      ],
+      "expected": "invalid-schema"
+    },
+    {
+      "stage": "structure",
+      "codes": [
+        "invalid-schema"
+      ],
+      "expected": "invalid-schema"
+    },
+    {
+      "stage": "structure",
+      "codes": [
+        "invalid-reference"
+      ],
+      "expected": "invalid-reference"
+    },
+    {
+      "stage": "query",
+      "codes": [
+        "invalid-query"
+      ],
+      "expected": "invalid-query"
+    },
+    {
+      "stage": "query",
+      "codes": [
+        "invalid-query"
+      ],
+      "expected": "invalid-query"
+    },
+    {
+      "stage": "access",
+      "codes": [
+        "closure-status-unavailable",
+        "not-approved",
+        "version-unavailable"
+      ],
+      "expected": "version-unavailable"
+    },
+    {
+      "stage": "access",
+      "codes": [
+        "version-unavailable"
+      ],
+      "expected": "version-unavailable"
+    },
+    {
+      "stage": "access",
+      "codes": [
+        "not-approved"
+      ],
+      "expected": "not-approved"
+    },
+    {
+      "stage": "access",
+      "codes": [
+        "closure-status-unavailable"
+      ],
+      "expected": "closure-status-unavailable"
+    },
+    {
+      "stage": "origin",
+      "codes": [
+        "inactive-origin"
+      ],
+      "expected": "inactive-origin"
+    },
+    {
+      "stage": "origin",
+      "codes": [
+        "inactive-origin"
+      ],
+      "expected": "inactive-origin"
+    },
+    {
+      "stage": "same-node",
+      "codes": [
+        "same-node"
+      ],
+      "expected": "same-node"
+    },
+    {
+      "stage": "same-node",
+      "codes": [
+        "same-node"
+      ],
+      "expected": "same-node"
+    },
+    {
+      "stage": "routing",
+      "codes": [
+        "no-route",
+        "missing-cost"
+      ],
+      "expected": "missing-cost"
+    },
+    {
+      "stage": "routing",
+      "codes": [
+        "missing-cost"
+      ],
+      "expected": "missing-cost"
+    },
+    {
+      "stage": "routing",
+      "codes": [
+        "no-route"
+      ],
+      "expected": "no-route"
+    },
+    {
+      "stage": "presentation",
+      "codes": [
+        "guide-incomplete",
+        "asset-unavailable"
+      ],
+      "expected": "asset-unavailable"
+    },
+    {
+      "stage": "presentation",
+      "codes": [
+        "asset-unavailable"
+      ],
+      "expected": "asset-unavailable"
+    },
+    {
+      "stage": "presentation",
+      "codes": [
+        "guide-incomplete"
+      ],
+      "expected": "guide-incomplete"
+    }
+  ],
+  "issueSortCase": {
+    "input": [
+      {
+        "code": "approval.text",
+        "severity": "warning",
+        "path": "/data/nodes/1/name",
+        "recordId": "TEST-N002"
+      },
+      {
+        "code": "approval.role",
+        "severity": "error",
+        "path": "/data/nodes/1/roles",
+        "recordId": "TEST-N002"
+      },
+      {
+        "code": "approval.text",
+        "severity": "error",
+        "path": "/data/nodes/1/name",
+        "recordId": "TEST-N002"
+      },
+      {
+        "code": "approval.text",
+        "severity": "error",
+        "path": "/data/nodes/0/name",
+        "recordId": "TEST-N001"
+      },
+      {
+        "code": "approval.text",
+        "severity": "error",
+        "path": "/data/nodes/0/name"
+      }
+    ],
+    "expected": [
+      {
+        "code": "approval.role",
+        "severity": "error",
+        "path": "/data/nodes/1/roles",
+        "recordId": "TEST-N002"
+      },
+      {
+        "code": "approval.text",
+        "severity": "error",
+        "path": "/data/nodes/0/name"
+      },
+      {
+        "code": "approval.text",
+        "severity": "error",
+        "path": "/data/nodes/0/name",
+        "recordId": "TEST-N001"
+      },
+      {
+        "code": "approval.text",
+        "severity": "error",
+        "path": "/data/nodes/1/name",
+        "recordId": "TEST-N002"
+      }
+    ]
+  },
+  "guidePolicyCases": [
+    {
+      "condition": "required-photo-null",
+      "errorCode": "guide-incomplete",
+      "issueCode": "guide.photo-missing"
+    },
+    {
+      "condition": "required-text-empty",
+      "errorCode": "guide-incomplete",
+      "issueCode": "guide.text-missing"
+    },
+    {
+      "condition": "referenced-asset-missing",
+      "errorCode": "asset-unavailable",
+      "issueCode": "asset.missing"
+    },
+    {
+      "condition": "referenced-revision-mismatch",
+      "errorCode": "asset-unavailable",
+      "issueCode": "asset.revision"
+    },
+    {
+      "condition": "required-map-or-frame-missing",
+      "errorCode": "asset-unavailable",
+      "issueCode": "asset.map"
+    }
+  ],
+  "geometryPolicyCases": [
+    {
+      "requiredFloors": [
+        {
+          "map": true,
+          "frame": true
+        }
+      ],
+      "expectedError": null,
+      "otherFunctionsInvalidated": false
+    },
+    {
+      "requiredFloors": [
+        {
+          "map": true,
+          "frame": true
+        },
+        {
+          "map": false,
+          "frame": true
+        }
+      ],
+      "expectedError": "asset-unavailable",
+      "otherFunctionsInvalidated": false
+    },
+    {
+      "requiredFloors": [
+        {
+          "map": true,
+          "frame": false
+        }
+      ],
+      "expectedError": "asset-unavailable",
+      "otherFunctionsInvalidated": false
+    }
+  ],
+  "versionCases": [
+    {
+      "value": "1.1",
+      "valid": true
+    },
+    {
+      "value": "1.0",
+      "valid": false
+    },
+    {
+      "value": null,
+      "valid": false
+    }
+  ],
+  "requiredPhotoCases": [
+    {
+      "value": "합성 촬영 요구",
+      "valid": true
+    },
+    {
+      "value": " ",
+      "valid": false
+    },
+    {
+      "value": "",
+      "valid": false
+    },
+    {
+      "value": null,
+      "valid": false
+    }
+  ],
+  "referenceCases": [
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "ids": [
+        "TEST-N001"
+      ],
+      "reference": "TEST-N001",
+      "valid": true
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "ids": [
+        "TEST-N001"
+      ],
+      "reference": "OTHER-N001",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "ids": [
+        "TEST-N001"
+      ],
+      "reference": "TEST-N999",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "ids": [
+        "TEST-N001",
+        "TEST-N001"
+      ],
+      "reference": "TEST-N001",
+      "valid": false
+    },
+    {
+      "kind": "N",
+      "stationId": "TEST",
+      "ids": [
+        "TEST-D001"
+      ],
+      "reference": "TEST-D001",
+      "valid": false
+    }
+  ],
+  "qrAliasCases": [
+    {
+      "rows": [
+        {
+          "id": "TEST-QR001",
+          "legacyOriginIds": [
+            "OLD-01"
+          ]
+        }
+      ],
+      "valid": true
+    },
+    {
+      "rows": [
+        {
+          "id": "TEST-QR001",
+          "legacyOriginIds": [
+            "TEST-QR001"
+          ]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "rows": [
+        {
+          "id": "TEST-QR001",
+          "legacyOriginIds": [
+            "OLD-01"
+          ]
+        },
+        {
+          "id": "TEST-QR002",
+          "legacyOriginIds": [
+            "OLD-01"
+          ]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "rows": [
+        {
+          "id": "TEST-QR001",
+          "legacyOriginIds": [
+            "TEST-QR002"
+          ]
+        },
+        {
+          "id": "TEST-QR002",
+          "legacyOriginIds": []
+        }
+      ],
+      "valid": false
+    },
+    {
+      "rows": [
+        {
+          "id": "TEST-QR001",
+          "legacyOriginIds": [
+            "old-01"
+          ]
+        }
+      ],
+      "valid": false
+    }
+  ]
+}
