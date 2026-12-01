@@ -150,3 +150,15 @@ button.link { background: none; border: 0; color: #2f6fde; padding: 0 4px; }
 .panel input, .panel select, .panel textarea { width: 100%; min-width: 0; }
 .panel .row label { flex: 1; }
 .panel label.check input { width: auto; }
+
+.photo-panel { border-top: 1px solid #e5e7eb; padding-top: 8px; }
+.photo-frame { position: relative; width: 100%; background: #f3f4f6; border-radius: 6px; overflow: hidden; }
+.photo-frame img { display: block; width: 100%; height: auto; }
+.photo-frame.placing { cursor: crosshair; outline: 3px solid #f59e0b; }
+.photo-arrow { position: absolute; width: 44px; height: 44px; pointer-events: none; }
+.file-btn { display: inline-block; padding: 5px 10px; border-radius: 6px; border: 1px solid #2f6fde; background: #2f6fde; color: #fff; cursor: pointer; font-size: 14px; }
+.file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.save-state { font-size: 12px; }
+.save-error { color: #b42318; }
+.missing { color: #8a5a00; font-size: 12px; }
+.bulk-report { font-size: 12px; margin: 0; padding-left: 18px; }

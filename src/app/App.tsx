@@ -22,12 +22,18 @@ import { FloorPanel } from '../ui/panels/FloorPanel';
 import { NodeEditor } from '../ui/panels/NodeEditor';
 import { EdgeEditor, EDGE_KIND_LABELS } from '../ui/panels/EdgeEditor';
 import { useObjectUrl } from '../ui/workspace/useObjectUrl';
+import { usePersistence } from '../ui/workspace/usePersistence';
+import { PhotoPanel } from '../ui/panels/PhotoPanel';
+import { attachEdgePhoto, detachEdgePhoto, planBulkPhotoLink, setEdgeArrow, setEdgePhotoAlt } from '../domain/editor/photos';
+import { browserDecode, inspectRasterFile } from '../exchange/rasterFile';
+import { guideMissing } from '../domain/guideStatus';
 import { initialWorkspaces, putWorkspace, type WorkspacesState } from '../ui/workspace/workspaces';
 
 type Notice = { kind: 'error' | 'info'; text: string; references?: string[] } | null;
 
 export function App() {
   const [state, setState] = useState<WorkspacesState>(initialWorkspaces);
+  const saveStatus = usePersistence(state, setState);
   const ws = state.stations.get(state.currentId)!;
   const data = ws.draft.data;
   const isTest = data.station.id === 'TEST';
@@ -56,6 +62,46 @@ export function App() {
   const mapUrl = blobUrl ?? (isTest && mapAsset ? testAssetUrl(mapAsset.path) : null);
   const selectedNode = data.nodes.find((n) => n.id === selectedNodeId) ?? null;
   const selectedEdge = data.edges.find((e) => e.id === selectedEdgeId) ?? null;
+  const photoAsset = selectedEdge?.guide.photo ? (data.assets.find((a) => a.id === selectedEdge.guide.photo!.assetId) ?? null) : null;
+  const photoBlobUrl = useObjectUrl(photoAsset ? ws.files.get(photoAsset.path) : undefined);
+  const photoUrl = photoBlobUrl ?? (isTest && photoAsset ? testAssetUrl(photoAsset.path) : null);
+  const [bulkReport, setBulkReport] = useState<string[] | null>(null);
+
+  async function pickPhoto(edgeId: string, file: File) {
+    const r = await inspectRasterFile(file, browserDecode);
+    if (!r.ok) return setNotice({ kind: 'error', text: `${file.name}: ${r.problems.join(' ')}` });
+    const res = attachEdgePhoto(ws, edgeId, { bytes: new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: r.mimeType }), mimeType: r.mimeType, ext: r.ext, width: r.width, height: r.height, contentHash: r.contentHash, byteLength: r.byteLength });
+    if (!res.ok) return setNotice({ kind: 'error', text: res.message });
+    setState((s) => putWorkspace(s, res.value.ws));
+    setNotice(res.value.arrowRemoved ? { kind: 'info', text: '사진을 바꿔서 화살표를 지웠습니다. 새 사진에 다시 넣어 주세요.' } : null);
+  }
+
+  async function bulkLink(files: File[]) {
+    const plan = planBulkPhotoLink(data, files.map((f) => f.name));
+    const report: string[] = [];
+    let cur = ws;
+    let linked = 0;
+    for (const m of plan.matches) {
+      const file = files.find((f) => f.name === m.fileName)!;
+      const r = await inspectRasterFile(file, browserDecode);
+      if (!r.ok) {
+        report.push(`${m.fileName}: ${r.problems.join(' ')}`);
+        continue;
+      }
+      const res = attachEdgePhoto(cur, m.edgeId, { bytes: new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: r.mimeType }), mimeType: r.mimeType, ext: r.ext, width: r.width, height: r.height, contentHash: r.contentHash, byteLength: r.byteLength });
+      if (!res.ok) {
+        report.push(`${m.fileName}: ${res.message}`);
+        continue;
+      }
+      cur = res.value.ws;
+      linked++;
+    }
+    if (cur !== ws) setState((s) => putWorkspace(s, cur));
+    for (const f of plan.duplicates) report.push(`${f}: 같은 구간에 파일이 여러 개라 건너뜀`);
+    for (const f of plan.unmatched) report.push(`${f}: 이름에 맞는 구간 없음`);
+    setBulkReport([`${linked}개 연결`, ...report]);
+  }
+
   const nodeName = (id: string) => {
     const n = data.nodes.find((x) => x.id === id);
     return n?.name.ko ? `${n.name.ko} (${id})` : id;
@@ -163,7 +209,13 @@ export function App() {
             + 새 역사
           </button>
         )}
-        <span className="badge badge-warn">{isTest ? 'TEST 합성 데이터 · 개발 전용 · 미검증' : '초안 · 미검증 · 브라우저 메모리(저장 기능은 C단계)'}</span>
+        <span className="badge badge-warn">{isTest ? 'TEST 합성 데이터 · 개발 전용 · 미검증' : '초안 · 미검증 · 개발용'}</span>
+        <span className={saveStatus.kind === 'error' ? 'save-state save-error' : 'save-state muted'} role="status">
+          {saveStatus.kind === 'loading' && '불러오는 중…'}
+          {saveStatus.kind === 'saving' && '저장 중…'}
+          {saveStatus.kind === 'saved' && (saveStatus.at ? `이 브라우저에 저장됨 ${saveStatus.at.toLocaleTimeString('ko-KR')}` : '이 브라우저에 저장됨')}
+          {saveStatus.kind === 'error' && saveStatus.message}
+        </span>
         <span className="badge">계약 {ws.draft.schemaVersion} · 초안 {ws.draft.revision}</span>
       </header>
 
@@ -211,12 +263,44 @@ export function App() {
                     <span className="muted small">
                       {nodeName(e.fromNodeId)} → {nodeName(e.toNodeId)}
                     </span>
-                    {e.guide.photo === null && <span className="badge badge-warn">사진 없음</span>}
+                    {e.guide.photo === null ? (
+                      <span className="badge badge-warn">사진 없음</span>
+                    ) : guideMissing(e).length > 0 ? (
+                      <span className="badge badge-warn">미완성</span>
+                    ) : (
+                      <span className="badge">안내 입력됨</span>
+                    )}
                   </button>
                 </li>
               ))}
           </ul>
         </section>
+        {data.edges.length > 0 && (
+          <section className="stack">
+            <h2>사진 일괄 연결</h2>
+            <p className="muted small">파일 이름을 구간 ID(DJN-E001.jpg) 또는 출발-도착 지점(DJN-N001-N002.jpg)으로 맞추면 해당 방향 구간에 연결됩니다.</p>
+            <label className="file-btn">
+              사진 여러 장 선택
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => {
+                  const fs = [...(e.target.files ?? [])];
+                  e.target.value = '';
+                  if (fs.length) void bulkLink(fs);
+                }}
+              />
+            </label>
+            {bulkReport && (
+              <ul className="bulk-report" role="status" aria-label="일괄 연결 결과">
+                {bulkReport.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </nav>
 
       <main className="map-area">
@@ -319,6 +403,18 @@ export function App() {
             onDelete={() => {
               if (apply(deleteEdge(ws, selectedEdge.id))) setSelectedEdgeId(null);
             }}
+            missing={guideMissing(selectedEdge)}
+            photoPanel={
+              <PhotoPanel
+                key={selectedEdge.id}
+                edge={selectedEdge}
+                photoUrl={photoUrl}
+                onPick={(f) => void pickPhoto(selectedEdge.id, f)}
+                onRemove={() => apply(detachEdgePhoto(ws, selectedEdge.id))}
+                onAlt={(alt) => apply(setEdgePhotoAlt(ws, selectedEdge.id, alt))}
+                onArrow={(a) => apply(setEdgeArrow(ws, selectedEdge.id, a))}
+              />
+            }
           />
         ) : (
           <div className="stack muted">
@@ -336,7 +432,7 @@ export function App() {
           {floor?.viewBox && ` · 지도 범위 ${floor.viewBox.width}×${floor.viewBox.height}`}
           {floor && ` · 지점 ${floorNodes.length} · 구간 ${floorEdges.length}`}
         </span>
-        <span className="muted">좌표는 평면도 viewBox 단위로 저장되며 확대/이동과 무관합니다. 새로고침하면 편집 내용이 사라집니다(저장은 C단계).</span>
+        <span className="muted">좌표는 평면도 viewBox 단위로 저장되며 확대/이동과 무관합니다. 편집 내용은 이 브라우저에 자동 저장됩니다. 브라우저 저장소는 백업이 아니므로 ZIP 백업(D단계)을 함께 쓰세요.</span>
       </footer>
     </div>
   );

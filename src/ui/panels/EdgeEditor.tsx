@@ -24,8 +24,10 @@ export function EdgeEditor(props: {
   onSelectEdge: (id: string) => void;
   onCreateReverse: () => void;
   onDelete: () => void;
+  missing?: string[];
+  photoPanel?: React.ReactNode;
 }) {
-  const { edge, nodeName, canEdit, onPatch, onGuide, onMidpoints, onSelectEdge, onCreateReverse, onDelete } = props;
+  const { edge, nodeName, canEdit, onPatch, onGuide, onMidpoints, onSelectEdge, onCreateReverse, onDelete, missing = [], photoPanel } = props;
   const [req, setReq] = useState(edge.guide.requiredPhoto);
   const mids = edge.geometry.slice(1, -1);
   const d = edge.distanceMeters;
@@ -58,6 +60,7 @@ export function EdgeEditor(props: {
       <p className="muted small">
         {edge.verification.status === 'verified' ? '검증됨' : '미검증'} · revision {edge.revision}
       </p>
+      {missing.length > 0 && <p className="missing">미완성: {missing.join(', ')}</p>}
       <fieldset disabled={!canEdit} className="stack plain">
         <label>
           종류
@@ -131,7 +134,7 @@ export function EdgeEditor(props: {
           촬영 요구(한국어)
           <input value={req} onChange={(e) => setReq(e.target.value)} onBlur={() => req !== edge.guide.requiredPhoto && onGuide({ requiredPhoto: req })} />
         </label>
-        <p className="muted small">사진은 C단계에서 연결합니다. 사진 없는 구간은 미완성 시안으로만 표시됩니다.</p>
+        {photoPanel}
         <button type="button" className="btn-danger" onClick={onDelete}>
           구간 삭제
         </button>

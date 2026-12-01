@@ -10,3 +10,4 @@ private-data/
 *.pdf
 test-results/
 playwright-report/
+dist-preview/
