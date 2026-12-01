@@ -72,6 +72,19 @@ test('사진 연결·화살표·교체·일괄 연결, 새로고침 후 복원',
   await expect(page.getByLabel('일괄 연결 결과')).toContainText('1개 연결');
   await expect(page.locator('.edge-item', { hasText: 'DJN-E002' })).toContainText('미완성');
 
+  // 지도 위 사진 표시와 지점별 사진 목록
+  await expect(page.locator('.map-photo-marker')).toHaveCount(2);
+  await page.locator('[data-photo-edge-id="DJN-E001"]').hover();
+  await expect(page.locator('.map-photo-preview img')).toBeVisible();
+  await page.locator('[data-node-id="DJN-N001"]').click();
+  const out = page.getByLabel('이 지점에서 출발하는 구간 사진');
+  await expect(out.locator('img')).toHaveCount(1);
+  await expect.poll(() => out.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
+  await expect(page.getByLabel('이 지점으로 들어오는 구간 사진').locator('img')).toHaveCount(1);
+  await page.screenshot({ path: 'test-results/stage-c-node-photos.png' });
+  await out.getByRole('button').first().click();
+  await expect(page.getByLabel('구간 편집')).toContainText('DJN-E001');
+
   await expect(page.getByRole('status').filter({ hasText: /이 브라우저에 저장됨 / })).toBeVisible();
   await page.waitForTimeout(600);
 

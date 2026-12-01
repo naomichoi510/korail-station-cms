@@ -30,6 +30,8 @@ export interface MapCanvasProps {
   onNodeMove?: (nodeId: string, mapPoint: Point) => void;
   onMidpointsChange?: (edgeId: string, midpoints: Point[]) => void;
   onCursorChange: (mapPoint: Point | null) => void;
+  /** 사진 assetId → URL. 사진이 있는 구간에 카메라 표시와 미리보기를 보여 줍니다. */
+  photoUrls?: ReadonlyMap<string, string>;
   /** 층이 바뀔 때마다 다른 key를 주어 화면 상태(배율)를 초기화합니다. */
   resetKey: string;
 }
@@ -55,6 +57,8 @@ const EDGE_COLORS: Record<DirectedEdge['kind'], string> = {
 export function MapCanvas(props: MapCanvasProps) {
   const { viewBox, mapUrl, nodes, edges, selectedNodeId, onSelectNode, onCursorChange, resetKey } = props;
   const { selectedEdgeId = null, pendingNodeId = null, mode = 'select', onSelectEdge, onBackgroundClick, onNodeMove, onMidpointsChange } = props;
+  const { photoUrls } = props;
+  const [hoverPhoto, setHoverPhoto] = useState<{ url: string; edgeId: string; x: number; y: number } | null>(null);
   const [dragPreview, setDragPreview] = useState<{ kind: 'node' | 'mid'; id: string; index: number; point: Point } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
@@ -260,6 +264,31 @@ export function MapCanvas(props: MapCanvasProps) {
                     </g>
                   );
                 })}
+                {edges.map((edge) => {
+                  if (!edge.guide.photo || edge.geometry.length < 2) return null;
+                  const p = pointAlong(edgePoints(edge), 0.3);
+                  const url = photoUrls?.get(edge.guide.photo.assetId);
+                  const r = 8 / viewport.scale;
+                  return (
+                    <g
+                      key={`cam-${edge.id}`}
+                      className="map-photo-marker"
+                      data-photo-edge-id={edge.id}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => onSelectEdge?.(edge.id)}
+                      onPointerEnter={() => {
+                        if (!url) return;
+                        const s = mapToScreen(p, viewBox, viewport);
+                        setHoverPhoto({ url, edgeId: edge.id, x: s.x, y: s.y });
+                      }}
+                      onPointerLeave={() => setHoverPhoto(null)}
+                    >
+                      <circle cx={p.x} cy={p.y} r={r} fill="#111827" stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                      <rect x={p.x - r * 0.55} y={p.y - r * 0.35} width={r * 1.1} height={r * 0.75} rx={r * 0.15} fill="#fff" pointerEvents="none" />
+                      <circle cx={p.x} cy={p.y + r * 0.02} r={r * 0.22} fill="#111827" pointerEvents="none" />
+                    </g>
+                  );
+                })}
                 {edges
                   .filter((edge) => edge.id === selectedEdgeId && edge.geometry.length > 2)
                   .flatMap((edge) =>
@@ -308,6 +337,12 @@ export function MapCanvas(props: MapCanvasProps) {
                 })}
               </g>
             </svg>
+            {hoverPhoto && (
+              <div className="map-photo-preview" style={{ left: hoverPhoto.x, top: hoverPhoto.y }} aria-hidden="true">
+                <img src={hoverPhoto.url} alt="" />
+                <span className="mono">{hoverPhoto.edgeId}</span>
+              </div>
+            )}
             {selectedNodeId && nodeById.get(selectedNodeId) && (
               <SelectedMarker point={mapToScreen(nodePoint(nodeById.get(selectedNodeId)!), viewBox, viewport)} />
             )}
@@ -326,4 +361,19 @@ export function MapCanvas(props: MapCanvasProps) {
 
 function SelectedMarker({ point }: { point: Point }) {
   return <div className="map-selected-ring" style={{ left: point.x, top: point.y }} aria-hidden="true" />;
+}
+
+/** 경로선의 전체 길이 중 t(0~1) 지점. 방향별 표시가 겹치지 않도록 출발 쪽에 둡니다. */
+function pointAlong(points: readonly Point[], t: number): Point {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
+  let target = total * t;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len >= target && len > 0) return { x: a.x + ((b.x - a.x) * target) / len, y: a.y + ((b.y - a.y) * target) / len };
+    target -= len;
+  }
+  return points[0]!;
 }

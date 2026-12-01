@@ -23,6 +23,7 @@ import { NodeEditor } from '../ui/panels/NodeEditor';
 import { EdgeEditor, EDGE_KIND_LABELS } from '../ui/panels/EdgeEditor';
 import { useObjectUrl } from '../ui/workspace/useObjectUrl';
 import { usePersistence } from '../ui/workspace/usePersistence';
+import { useAssetUrls } from '../ui/workspace/useAssetUrls';
 import { PhotoPanel } from '../ui/panels/PhotoPanel';
 import { attachEdgePhoto, detachEdgePhoto, planBulkPhotoLink, setEdgeArrow, setEdgePhotoAlt } from '../domain/editor/photos';
 import { browserDecode, inspectRasterFile } from '../exchange/rasterFile';
@@ -63,8 +64,8 @@ export function App() {
   const selectedNode = data.nodes.find((n) => n.id === selectedNodeId) ?? null;
   const selectedEdge = data.edges.find((e) => e.id === selectedEdgeId) ?? null;
   const photoAsset = selectedEdge?.guide.photo ? (data.assets.find((a) => a.id === selectedEdge.guide.photo!.assetId) ?? null) : null;
-  const photoBlobUrl = useObjectUrl(photoAsset ? ws.files.get(photoAsset.path) : undefined);
-  const photoUrl = photoBlobUrl ?? (isTest && photoAsset ? testAssetUrl(photoAsset.path) : null);
+  const assetUrls = useAssetUrls(ws);
+  const photoUrl = photoAsset ? (assetUrls.get(photoAsset.id) ?? null) : null;
   const [bulkReport, setBulkReport] = useState<string[] | null>(null);
 
   async function pickPhoto(edgeId: string, file: File) {
@@ -259,6 +260,7 @@ export function App() {
                       setSelectedNodeId(null);
                     }}
                   >
+                    {e.guide.photo && assetUrls.get(e.guide.photo.assetId) && <img className="edge-thumb" src={assetUrls.get(e.guide.photo.assetId)} alt="" />}
                     <span className="mono">{e.id}</span> {EDGE_KIND_LABELS[e.kind]}
                     <span className="muted small">
                       {nodeName(e.fromNodeId)} → {nodeName(e.toNodeId)}
@@ -348,6 +350,7 @@ export function App() {
             mapUrl={mapUrl}
             nodes={floorNodes}
             edges={floorEdges}
+            photoUrls={assetUrls}
             mode={mode}
             selectedNodeId={selectedNodeId}
             selectedEdgeId={selectedEdgeId}
@@ -384,6 +387,16 @@ export function App() {
             onMove={(p) => apply(moveNode(ws, selectedNode.id, p))}
             onDelete={() => {
               if (apply(deleteNode(ws, selectedNode.id))) setSelectedNodeId(null);
+            }}
+            edges={{
+              outgoing: data.edges.filter((e) => e.fromNodeId === selectedNode.id),
+              incoming: data.edges.filter((e) => e.toNodeId === selectedNode.id),
+            }}
+            photoUrls={assetUrls}
+            nodeName={nodeName}
+            onSelectEdge={(id) => {
+              setSelectedEdgeId(id);
+              setSelectedNodeId(null);
             }}
           />
         ) : selectedEdge ? (
