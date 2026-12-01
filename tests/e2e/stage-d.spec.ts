@@ -1,3 +1,4 @@
+import { openTestStation } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,7 +30,7 @@ async function downloadZip(page: Page, name: RegExp): Promise<Record<string, Uin
 }
 
 test('ZIP 백업·가져오기, 손상/경로 탈출 거부 시 기존 상태 유지, 새로고침 복원', async ({ page }) => {
-  await page.goto('/');
+  await openTestStation(page);
   await expect(page.getByRole('status').filter({ hasText: '이 브라우저에 저장됨' })).toBeVisible();
   const backup = page.getByLabel('백업과 가져오기');
   const zipInput = backup.locator('input[type="file"]');
@@ -50,10 +51,10 @@ test('ZIP 백업·가져오기, 손상/경로 탈출 거부 시 기존 상태 �
   await expect.poll(() => page.locator('img.map-image').evaluate((i: HTMLImageElement) => i.src.startsWith('blob:'))).toBe(true);
   await expect.poll(() => page.locator('.edge-thumb').count()).toBeGreaterThan(0);
 
-  // 3) DJN 만들기: 층 + 지점 2개
+  // 3) QAS 만들기: 층 + 지점 2개
   await page.getByRole('button', { name: '+ 새 역사' }).click();
-  await page.getByLabel('역 ID').fill('DJN');
-  await page.getByLabel('역 이름 한국어').fill('대전역');
+  await page.getByLabel('역 ID').fill('QAS');
+  await page.getByLabel('역 이름 한국어').fill('시험역');
   await page.getByRole('button', { name: '만들기' }).click();
   await page.getByRole('button', { name: '+ 평면도로 층 추가' }).click();
   await page.locator('input[name="map"]').setInputFiles(svg);
@@ -62,8 +63,8 @@ test('ZIP 백업·가져오기, 손상/경로 탈출 거부 시 기존 상태 �
   await clickMap(page, 200, 300);
   await clickMap(page, 500, 300);
   await expect(page.locator('[data-node-id]')).toHaveCount(2);
-  const djnFiles = await downloadZip(page, /DJN ZIP 백업 내려받기/);
-  expect(Object.keys(djnFiles).sort()).toEqual(['assets/DJN-A001.svg', 'station.json']);
+  const djnFiles = await downloadZip(page, /QAS ZIP 백업 내려받기/);
+  expect(Object.keys(djnFiles).sort()).toEqual(['assets/QAS-A001.svg', 'station.json']);
   const djnZip = join(dir, 'djn.zip');
   writeFileSync(djnZip, zipSync(djnFiles));
 
@@ -76,7 +77,7 @@ test('ZIP 백업·가져오기, 손상/경로 탈출 거부 시 기존 상태 �
   await zipInput.setInputFiles(brokenZip);
   await expect(page.getByRole('alert', { name: '가져오기 실패' })).toContainText('손상');
   await expect(page.locator('[data-node-id]')).toHaveCount(3);
-  await expect(page.getByRole('combobox', { name: '역사' })).toHaveValue('DJN');
+  await expect(page.getByRole('combobox', { name: '역사' })).toHaveValue('QAS');
 
   // 5) 백업 ZIP으로 되돌리기 (덮어쓰기) → 지점 2개
   await zipInput.setInputFiles(djnZip);
@@ -88,6 +89,6 @@ test('ZIP 백업·가져오기, 손상/경로 탈출 거부 시 기존 상태 �
 
   // 6) 새로고침 후에도 복원 상태 유지
   await page.reload();
-  await expect(page.getByRole('combobox', { name: '역사' })).toHaveValue('DJN');
+  await expect(page.getByRole('combobox', { name: '역사' })).toHaveValue('QAS');
   await expect(page.locator('[data-node-id]')).toHaveCount(2);
 });
