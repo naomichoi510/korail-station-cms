@@ -32,6 +32,10 @@ import { initialWorkspaces, putWorkspace, type WorkspacesState } from '../ui/wor
 import { BackupPanel, type PendingImport } from '../ui/panels/BackupPanel';
 import { exportDiagnosticJson, exportStationZip, importStationZip } from '../exchange/stationZip';
 import { downloadBytes, fileStamp } from '../ui/workspace/download';
+import { loadRouteFixtures, previewFixtureCase, type PreviewStep } from '../preview/fixturePreview';
+import { PreviewCaseList, PreviewResult } from '../ui/preview/PreviewPanels';
+
+const ROUTE_FIXTURES = loadRouteFixtures();
 
 type Notice = { kind: 'error' | 'info'; text: string; references?: string[] } | null;
 
@@ -70,6 +74,29 @@ export function App() {
   const assetUrls = useAssetUrls(ws);
   const photoUrl = photoAsset ? (assetUrls.get(photoAsset.id) ?? null) : null;
   const [bulkReport, setBulkReport] = useState<string[] | null>(null);
+  const [screen, setScreen] = useState<'edit' | 'preview'>('edit');
+  const [previewCaseId, setPreviewCaseId] = useState<string | null>(null);
+  const [activeStep, setActiveStep] = useState<number | null>(null);
+  const previewing = screen === 'preview';
+  const previewCase = isTest ? (ROUTE_FIXTURES.cases.find((c) => c.id === previewCaseId) ?? null) : null;
+  const previewResult = previewCase ? previewFixtureCase(data, previewCase) : null;
+  const routeEdgeIds = previewing && previewResult?.kind === 'route' ? previewResult.steps.map((s) => s.edge.id) : null;
+  const floorName = (id: string) => {
+    const f = data.floors.find((x) => x.id === id);
+    return f ? (f.name.ko || f.id) : id;
+  };
+
+  function selectPreviewCase(id: string) {
+    setPreviewCaseId(id);
+    setActiveStep(null);
+    const c = ROUTE_FIXTURES.cases.find((x) => x.id === id);
+    const r = c ? previewFixtureCase(data, c) : null;
+    if (r?.kind === 'route') setFloorId(r.floorIds[0] ?? null);
+  }
+  function selectPreviewStep(step: PreviewStep) {
+    setActiveStep(step.index);
+    setFloorId(step.floorId);
+  }
   const [backupBusy, setBackupBusy] = useState(false);
   const [pendingImport, setPendingImport] = useState<{ ws: StationWorkspace; info: PendingImport } | null>(null);
   const [importProblems, setImportProblems] = useState<string[] | null>(null);
@@ -241,6 +268,24 @@ export function App() {
             ))}
           </select>
         </label>
+        <div className="view-toggle" role="group" aria-label="화면">
+          <button type="button" className={previewing ? '' : 'active'} aria-pressed={!previewing} onClick={() => setScreen('edit')}>
+            편집
+          </button>
+          <button
+            type="button"
+            className={previewing ? 'active' : ''}
+            aria-pressed={previewing}
+            onClick={() => {
+              setScreen('preview');
+              setSelectedNodeId(null);
+              setSelectedEdgeId(null);
+              setPendingNodeId(null);
+            }}
+          >
+            경로 미리보기
+          </button>
+        </div>
         {creatingStation ? (
           <form
             className="row"
@@ -282,6 +327,19 @@ export function App() {
       </header>
 
       <nav className="panel panel-left" aria-label="층과 구간">
+        {previewing ? (
+          isTest ? (
+            <PreviewCaseList data={data} cases={ROUTE_FIXTURES.cases} selectedId={previewCaseId} onSelect={selectPreviewCase} />
+          ) : (
+            <section className="stack">
+              <h2>경로 미리보기</h2>
+              <p className="muted small">
+                {data.station.id} 역사의 경로 미리보기는 공통 경로 엔진(FindRoute·BuildGuideSteps)이 제공된 뒤에 연결합니다. CMS는 자체 경로 탐색을 만들지 않습니다. 지금은 TEST 역사의 합성 fixture로만 미리보기 화면을 확인할 수 있습니다.
+              </p>
+            </section>
+          )
+        ) : (
+          <>
         <FloorPanel
           floors={floors}
           currentFloorId={floorId}
@@ -379,9 +437,21 @@ export function App() {
             )}
           </section>
         )}
+          </>
+        )}
       </nav>
 
       <main className="map-area">
+        {previewing && routeEdgeIds && previewResult?.kind === 'route' && (
+          <div className="mode-bar" role="toolbar" aria-label="경로 층">
+            {previewResult.floorIds.map((id) => (
+              <button key={id} type="button" aria-pressed={id === floorId} className={id === floorId ? 'active' : ''} onClick={() => setFloorId(id)}>
+                {floorName(id)}
+              </button>
+            ))}
+          </div>
+        )}
+        {!previewing && (
         <div className="mode-bar" role="toolbar" aria-label="편집 도구">
           {(
             [
@@ -410,6 +480,7 @@ export function App() {
             </>
           )}
         </div>
+        )}
         {notice && (
           <div className={`notice notice-${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
             {notice.text}
@@ -427,16 +498,23 @@ export function App() {
             nodes={floorNodes}
             edges={floorEdges}
             photoUrls={assetUrls}
-            mode={mode}
-            selectedNodeId={selectedNodeId}
-            selectedEdgeId={selectedEdgeId}
+            mode={previewing ? 'view' : mode}
+            {...(routeEdgeIds ? { routeEdgeIds } : {})}
+            selectedNodeId={previewing ? null : selectedNodeId}
+            selectedEdgeId={previewing && previewResult?.kind === 'route' ? (previewResult.steps.find((s) => s.index === activeStep)?.edge.id ?? null) : selectedEdgeId}
             pendingNodeId={pendingNodeId}
             onSelectNode={onNodeClick}
             onSelectEdge={(id) => {
+              if (previewing) {
+                const st = previewResult?.kind === 'route' ? previewResult.steps.find((s) => s.edge.id === id) : undefined;
+                if (st) selectPreviewStep(st);
+                return;
+              }
               setSelectedEdgeId(id);
               if (id) setSelectedNodeId(null);
             }}
             onBackgroundClick={(p) => {
+              if (previewing) return;
               const r = apply(addNode(ws, floor.id, p));
               if (r) {
                 setSelectedNodeId(r.nodeId);
@@ -453,7 +531,13 @@ export function App() {
       </main>
 
       <aside className="panel panel-right" aria-label="속성">
-        {selectedNode ? (
+        {previewing ? (
+          isTest ? (
+            <PreviewResult data={data} kase={previewCase} result={previewResult} floorName={floorName} photoUrls={assetUrls} activeStep={activeStep} onSelectStep={selectPreviewStep} />
+          ) : (
+            <p className="muted">공통 경로 엔진 제공 전에는 실제 역사 경로를 미리 볼 수 없습니다.</p>
+          )
+        ) : selectedNode ? (
           <NodeEditor
             key={selectedNode.id}
             node={selectedNode}
