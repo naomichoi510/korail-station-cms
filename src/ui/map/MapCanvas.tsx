@@ -11,13 +11,24 @@ import {
   type Viewport,
 } from '../../domain/coords/viewport';
 
+export type EditMode = 'select' | 'addNode' | 'connect';
+
 export interface MapCanvasProps {
   viewBox: ViewBox;
   mapUrl: string | null;
   nodes: readonly StationNode[];
   edges: readonly DirectedEdge[];
   selectedNodeId: string | null;
+  selectedEdgeId?: string | null;
+  /** 구간 잇기 모드에서 첫 번째로 고른 지점 */
+  pendingNodeId?: string | null;
+  mode?: EditMode;
   onSelectNode: (nodeId: string | null) => void;
+  onSelectEdge?: (edgeId: string | null) => void;
+  /** 지도 빈 곳을 클릭(드래그 아님)했을 때 지도 좌표 */
+  onBackgroundClick?: (mapPoint: Point) => void;
+  onNodeMove?: (nodeId: string, mapPoint: Point) => void;
+  onMidpointsChange?: (edgeId: string, midpoints: Point[]) => void;
   onCursorChange: (mapPoint: Point | null) => void;
   /** 층이 바뀔 때마다 다른 key를 주어 화면 상태(배율)를 초기화합니다. */
   resetKey: string;
@@ -43,6 +54,8 @@ const EDGE_COLORS: Record<DirectedEdge['kind'], string> = {
  */
 export function MapCanvas(props: MapCanvasProps) {
   const { viewBox, mapUrl, nodes, edges, selectedNodeId, onSelectNode, onCursorChange, resetKey } = props;
+  const { selectedEdgeId = null, pendingNodeId = null, mode = 'select', onSelectEdge, onBackgroundClick, onNodeMove, onMidpointsChange } = props;
+  const [dragPreview, setDragPreview] = useState<{ kind: 'node' | 'mid'; id: string; index: number; point: Point } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
@@ -148,8 +161,52 @@ export function MapCanvas(props: MapCanvasProps) {
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
-    if (d && !d.moved && e.target === e.currentTarget) onSelectNode(null);
+    if (d && !d.moved && viewport && (e.target === e.currentTarget || (e.target as Element).classList?.contains('map-overlay'))) {
+      if (mode === 'addNode' && onBackgroundClick) {
+        onBackgroundClick(quantizePoint(screenToMap(localPoint(e.clientX, e.clientY), viewBox, viewport)));
+      } else {
+        onSelectNode(null);
+        onSelectEdge?.(null);
+      }
+    }
   };
+
+  // 지점·중간점 드래그 (선택 모드)
+  const startHandleDrag = (e: React.PointerEvent, kind: 'node' | 'mid', id: string, index: number, point: Point) => {
+    e.stopPropagation();
+    if (mode !== 'select' || e.button !== 0) return;
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    setDragPreview({ kind, id, index, point });
+  };
+  const moveHandleDrag = (e: React.PointerEvent) => {
+    if (!dragPreview || !viewport) return;
+    e.stopPropagation();
+    setDragPreview({ ...dragPreview, point: quantizePoint(screenToMap(localPoint(e.clientX, e.clientY), viewBox, viewport)) });
+  };
+  const endHandleDrag = (e: React.PointerEvent, original: Point) => {
+    const d = dragPreview;
+    setDragPreview(null);
+    if (!d) return;
+    e.stopPropagation();
+    if (d.point.x === original.x && d.point.y === original.y) return;
+    if (d.kind === 'node') onNodeMove?.(d.id, d.point);
+    else {
+      const edge = edges.find((x) => x.id === d.id);
+      if (!edge) return;
+      const mids = edge.geometry.slice(1, -1).map((p, i) => (i === d.index ? d.point : p));
+      onMidpointsChange?.(d.id, mids);
+    }
+  };
+  const nodePoint = (n: StationNode): Point => (dragPreview?.kind === 'node' && dragPreview.id === n.id ? dragPreview.point : n.point);
+  const edgePoints = (edge: DirectedEdge): Point[] =>
+    edge.geometry.map((p, i) => {
+      if (dragPreview?.kind === 'node') {
+        if (i === 0 && edge.fromNodeId === dragPreview.id) return dragPreview.point;
+        if (i === edge.geometry.length - 1 && edge.toNodeId === dragPreview.id) return dragPreview.point;
+      }
+      if (dragPreview?.kind === 'mid' && dragPreview.id === edge.id && i === dragPreview.index + 1) return dragPreview.point;
+      return p;
+    });
 
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
 
@@ -157,7 +214,7 @@ export function MapCanvas(props: MapCanvasProps) {
     <div className="map-canvas-wrap">
       <div
         ref={containerRef}
-        className="map-canvas"
+        className={`map-canvas mode-${mode}`}
         tabIndex={0}
         role="application"
         aria-label="평면도 편집 영역. 휠 또는 +, - 키로 확대/축소, 화살표 키로 이동, 0 키로 맞춤"
@@ -186,41 +243,65 @@ export function MapCanvas(props: MapCanvasProps) {
             )}
             <svg className="map-overlay" aria-hidden="true">
               <g transform={`translate(${viewport.tx} ${viewport.ty}) scale(${viewport.scale}) translate(${-viewBox.minX} ${-viewBox.minY})`}>
-                {edges.map((edge) =>
-                  edge.geometry.length >= 2 ? (
-                    <polyline
-                      key={edge.id}
-                      points={edge.geometry.map((p) => `${p.x},${p.y}`).join(' ')}
-                      fill="none"
-                      stroke={EDGE_COLORS[edge.kind]}
-                      strokeWidth={3}
-                      strokeOpacity={0.75}
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  ) : null,
-                )}
+                {edges.map((edge) => {
+                  if (edge.geometry.length < 2) return null;
+                  const pts = edgePoints(edge).map((p) => `${p.x},${p.y}`).join(' ');
+                  const selected = edge.id === selectedEdgeId;
+                  return (
+                    <g key={edge.id} className={selected ? 'map-edge selected' : 'map-edge'}>
+                      <polyline points={pts} fill="none" stroke="transparent" strokeWidth={14} vectorEffect="non-scaling-stroke"
+                        data-edge-id={edge.id}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => mode === 'select' && onSelectEdge?.(edge.id)} />
+                      <polyline points={pts} fill="none" stroke={EDGE_COLORS[edge.kind]}
+                        strokeWidth={selected ? 5 : 3} strokeOpacity={selected ? 1 : 0.75}
+                        strokeDasharray={edge.status === 'open' ? undefined : '6 4'}
+                        markerMid="none" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                    </g>
+                  );
+                })}
+                {edges
+                  .filter((edge) => edge.id === selectedEdgeId && edge.geometry.length > 2)
+                  .flatMap((edge) =>
+                    edge.geometry.slice(1, -1).map((p, i) => {
+                      const shown = dragPreview?.kind === 'mid' && dragPreview.id === edge.id && dragPreview.index === i ? dragPreview.point : p;
+                      return (
+                        <rect key={`${edge.id}-m${i}`} className="map-midpoint"
+                          x={shown.x - 5 / viewport.scale} y={shown.y - 5 / viewport.scale}
+                          width={10 / viewport.scale} height={10 / viewport.scale}
+                          fill="#fff" stroke="#111827" strokeWidth={2} vectorEffect="non-scaling-stroke"
+                          onPointerDown={(e) => startHandleDrag(e, 'mid', edge.id, i, p)}
+                          onPointerMove={moveHandleDrag}
+                          onPointerUp={(e) => endHandleDrag(e, p)} />
+                      );
+                    }),
+                  )}
                 {nodes.map((node) => {
-                  const selected = node.id === selectedNodeId;
+                  const selected = node.id === selectedNodeId || node.id === pendingNodeId;
+                  const pt = nodePoint(node);
                   return (
                     <g key={node.id} className="map-node">
                       <circle
-                        cx={node.point.x}
-                        cy={node.point.y}
+                        data-node-id={node.id}
+                        cx={pt.x}
+                        cy={pt.y}
                         r={(selected ? 9 : 7) / viewport.scale}
-                        fill={selected ? '#1d4ed8' : '#ffffff'}
+                        fill={node.id === pendingNodeId ? '#f59e0b' : selected ? '#1d4ed8' : '#ffffff'}
                         stroke="#1d4ed8"
                         strokeWidth={2}
                         vectorEffect="non-scaling-stroke"
-                        onPointerDown={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => startHandleDrag(e, 'node', node.id, -1, node.point)}
+                        onPointerMove={moveHandleDrag}
+                        onPointerUp={(e) => endHandleDrag(e, node.point)}
                         onClick={() => onSelectNode(node.id)}
                       />
                       <text
-                        x={node.point.x + 10 / viewport.scale}
-                        y={node.point.y - 10 / viewport.scale}
+                        x={pt.x + 10 / viewport.scale}
+                        y={pt.y - 10 / viewport.scale}
                         fontSize={11 / viewport.scale}
                         className="map-node-label"
                       >
-                        {node.id}
+                        {node.name.ko ? `${node.name.ko} (${node.id})` : node.id}
                       </text>
                     </g>
                   );
@@ -228,7 +309,7 @@ export function MapCanvas(props: MapCanvasProps) {
               </g>
             </svg>
             {selectedNodeId && nodeById.get(selectedNodeId) && (
-              <SelectedMarker point={mapToScreen(nodeById.get(selectedNodeId)!.point, viewBox, viewport)} />
+              <SelectedMarker point={mapToScreen(nodePoint(nodeById.get(selectedNodeId)!), viewBox, viewport)} />
             )}
           </>
         )}
