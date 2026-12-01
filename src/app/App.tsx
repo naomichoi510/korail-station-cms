@@ -558,6 +558,7 @@ export function App() {
               setSelectedEdgeId(id);
               setSelectedNodeId(null);
             }}
+            onPickPhoto={(edgeId, f) => void pickPhoto(edgeId, f)}
           />
         ) : selectedEdge ? (
           <EdgeEditor

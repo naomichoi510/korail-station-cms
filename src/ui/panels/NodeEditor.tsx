@@ -22,8 +22,10 @@ export function NodeEditor(props: {
   photoUrls?: ReadonlyMap<string, string>;
   nodeName?: (id: string) => string;
   onSelectEdge?: (id: string) => void;
+  /** 이 지점에서 출발하는 구간에 사진 넣기/바꾸기 (사진은 계약상 방향별 구간에 붙습니다) */
+  onPickPhoto?: (edgeId: string, file: File) => void;
 }) {
-  const { node, canEdit, onName, onRoles, onMove, onDelete, edges, photoUrls, nodeName = (id) => id, onSelectEdge } = props;
+  const { node, canEdit, onName, onRoles, onMove, onDelete, edges, photoUrls, nodeName = (id) => id, onSelectEdge, onPickPhoto } = props;
   return (
     <div className="stack" aria-label="지점 편집">
       <h2>지점 {node.id}</h2>
@@ -48,7 +50,19 @@ export function NodeEditor(props: {
         <CoordForm key={`${node.point.x},${node.point.y}`} point={node.point} onMove={onMove} />
         {edges && (
           <>
-            <EdgePhotoList title="이 지점에서 출발하는 구간 사진" list={edges.outgoing} other={(e) => `→ ${nodeName(e.toNodeId)}`} photoUrls={photoUrls} onSelectEdge={onSelectEdge} />
+            <EdgePhotoList
+              title="이 지점에서 출발하는 구간 사진"
+              hint={
+                edges.outgoing.length === 0
+                  ? '사진은 가는 방향마다 따로 넣습니다. 먼저 「구간 잇기」로 이 지점에서 나가는 구간을 만들어 주세요.'
+                  : '이 지점에 서서 각 방향을 바라본 사진을 넣으세요. 같은 지점이라도 가는 방향마다 사진이 다릅니다.'
+              }
+              list={edges.outgoing}
+              other={(e) => `→ ${nodeName(e.toNodeId)}`}
+              photoUrls={photoUrls}
+              onSelectEdge={onSelectEdge}
+              onPickPhoto={onPickPhoto}
+            />
             <EdgePhotoList title="이 지점으로 들어오는 구간 사진" list={edges.incoming} other={(e) => `${nodeName(e.fromNodeId)} →`} photoUrls={photoUrls} onSelectEdge={onSelectEdge} />
           </>
         )}
@@ -91,11 +105,14 @@ function EdgePhotoList(props: {
   other: (e: DirectedEdge) => string;
   photoUrls?: ReadonlyMap<string, string> | undefined;
   onSelectEdge?: ((id: string) => void) | undefined;
+  onPickPhoto?: ((edgeId: string, file: File) => void) | undefined;
+  hint?: string;
 }) {
-  const { title, list, other, photoUrls, onSelectEdge } = props;
+  const { title, list, other, photoUrls, onSelectEdge, onPickPhoto, hint } = props;
   return (
     <section className="stack" aria-label={title}>
       <h3>{title}</h3>
+      {hint && <p className="muted small">{hint}</p>}
       {list.length === 0 && <p className="muted small">없음</p>}
       <ul className="node-photos">
         {list.map((e) => {
@@ -108,6 +125,21 @@ function EdgePhotoList(props: {
                   <span className="mono">{e.id}</span> {other(e)}
                 </span>
               </button>
+              {onPickPhoto && (
+                <label className="file-btn small node-photo-pick">
+                  {e.guide.photo ? '사진 바꾸기' : '사진 넣기'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-label={`${e.id} ${other(e)} 사진 ${e.guide.photo ? '바꾸기' : '넣기'}`}
+                    onChange={(ev) => {
+                      const f = ev.target.files?.[0];
+                      ev.target.value = '';
+                      if (f) onPickPhoto(e.id, f);
+                    }}
+                  />
+                </label>
+              )}
             </li>
           );
         })}
