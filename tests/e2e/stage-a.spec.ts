@@ -8,9 +8,9 @@ test('TEST 역사 평면도가 표시되고 확대 후에도 지점 좌표가 �
 
   const node = page.locator('.map-node circle').first();
   await node.click();
-  const props = page.locator('.props');
+  const props = page.getByLabel('지점 편집');
   await expect(props).toContainText('TEST-N001');
-  const coordBefore = await props.locator('dd').nth(4).textContent();
+  const coordBefore = [await props.getByLabel('x').inputValue(), await props.getByLabel('y').inputValue()];
 
   const canvas = page.locator('.map-canvas');
   const box = (await canvas.boundingBox())!;
@@ -22,7 +22,8 @@ test('TEST 역사 평면도가 표시되고 확대 후에도 지점 좌표가 �
   await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 40, { steps: 5 });
   await page.mouse.up();
 
-  await expect(props.locator('dd').nth(4)).toHaveText(coordBefore!);
+  await expect(props.getByLabel('x')).toHaveValue(coordBefore[0]!);
+  await expect(props.getByLabel('y')).toHaveValue(coordBefore[1]!);
   await page.screenshot({ path: 'test-results/stage-a-zoomed.png' });
 
   await page.getByRole('button', { name: /2층/ }).click();
