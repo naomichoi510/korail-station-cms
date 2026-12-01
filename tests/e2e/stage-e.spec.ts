@@ -1,7 +1,8 @@
+import { openTestStation } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('합성 fixture 경로 미리보기: 성공 단계·층 전환·안전한 실패, 실제 역은 엔진 전 미제공', async ({ page }) => {
-  await page.goto('/');
+  await openTestStation(page);
   await expect(page.getByRole('status').filter({ hasText: '이 브라우저에 저장됨' })).toBeVisible();
   await page.getByRole('button', { name: '경로 미리보기' }).click();
 
@@ -45,10 +46,7 @@ test('합성 fixture 경로 미리보기: 성공 단계·층 전환·안전한 �
   await expect(page.locator('[data-route-edge-id]')).toHaveCount(0);
 
   // 실제 역(DJN)은 공통 엔진 전 미리보기 미제공
-  await page.getByRole('button', { name: '+ 새 역사' }).click();
-  await page.getByLabel('역 ID').fill('DJN');
-  await page.getByLabel('역 이름 한국어').fill('대전역');
-  await page.getByRole('button', { name: '만들기' }).click();
+  await page.getByRole('combobox', { name: '역사' }).selectOption('DJN');
   await expect(page.getByLabel('층과 구간')).toContainText('공통 경로 엔진');
   await expect(page.getByLabel('미리보기 사례')).toHaveCount(0);
 });

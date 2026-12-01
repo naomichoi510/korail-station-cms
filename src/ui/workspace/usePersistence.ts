@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { StationWorkspace } from '../../domain/editor/state';
 import { openRepository, type WorkspaceRepository } from '../../storage/indexedDbRepository';
 import type { WorkspacesState } from './workspaces';
+import { buildDjnWorkspace, DJN_STATION_ID } from '../../data/djnStation';
 
 export type SaveStatus =
   | { kind: 'loading' }
@@ -34,14 +35,23 @@ export function usePersistence(state: WorkspacesState, setState: (f: (s: Workspa
           const ws = await repo.load(s.id);
           if (ws) loaded.push(ws);
         }
+        // 대전역 3층 지도 기본 탑재: DJN이 없거나 층이 비어 있을 때만 (기존 작업은 그대로)
+        let seeded: StationWorkspace | null = null;
+        try {
+          seeded = await buildDjnWorkspace(loaded.find((w) => w.draft.data.station.id === DJN_STATION_ID) ?? null);
+        } catch (e) {
+          console.error(e);
+        }
         if (cancelled) return;
         repoRef.current = repo;
         for (const ws of loaded) savedRef.current.set(ws.draft.data.station.id, ws);
         setState((cur) => {
           const stations = new Map(cur.stations);
           for (const ws of loaded) stations.set(ws.draft.data.station.id, ws);
+          if (seeded) stations.set(DJN_STATION_ID, seeded);
           const last = localStorage.getItem(LAST_STATION_KEY);
-          return { stations, currentId: last && stations.has(last) ? last : cur.currentId };
+          const fallback = stations.has(DJN_STATION_ID) ? DJN_STATION_ID : cur.currentId;
+          return { stations, currentId: seeded ? DJN_STATION_ID : last && stations.has(last) ? last : fallback };
         });
         setStatus({ kind: 'saved', at: null });
         setReady(true);

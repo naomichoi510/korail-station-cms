@@ -1,7 +1,8 @@
+import { openTestStation } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('TEST 역사 평면도가 표시되고 확대 후에도 지점 좌표가 같다', async ({ page }) => {
-  await page.goto('/');
+  await openTestStation(page);
   await expect(page.getByText('TEST 합성 데이터 · 개발 전용 · 미검증')).toBeVisible();
   await expect(page.locator('img.map-image')).toBeVisible();
   await expect.poll(() => page.locator('img.map-image').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -33,7 +34,7 @@ test('TEST 역사 평면도가 표시되고 확대 후에도 지점 좌표가 �
 });
 
 test('키보드로 확대/이동/맞춤을 할 수 있다', async ({ page }) => {
-  await page.goto('/');
+  await openTestStation(page);
   const canvas = page.locator('.map-canvas');
   await canvas.focus();
   const zoom = page.locator('.map-zoom');
