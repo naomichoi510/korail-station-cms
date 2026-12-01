@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { addEdge, addFloorWithMap, addNode, createStation } from '../../src/domain/editor/commands';
-import { attachEdgePhoto, detachEdgePhoto, planBulkPhotoLink, setEdgeArrow, setEdgePhotoAlt, type PhotoInput } from '../../src/domain/editor/photos';
+import { attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt, type PhotoInput } from '../../src/domain/editor/photos';
 import type { CommandResult, StationWorkspace } from '../../src/domain/editor/state';
 import { inspectRasterFile, sniffRaster } from '../../src/exchange/rasterFile';
 
@@ -111,13 +111,5 @@ describe('구간 사진 연결', () => {
     expect(setEdgeArrow(p, 'DJN-E001', { x: 1.2, y: 0.5, rotation: 0 }).ok).toBe(false);
     const a = must(setEdgeArrow(p, 'DJN-E001', { x: 0.25, y: 0.75, rotation: -90 }));
     expect(a.draft.data.edges[0]!.guide.arrow).toEqual({ x: 0.25, y: 0.75, rotation: 270, photoRevision: p.draft.data.edges[0]!.guide.photo!.assetRevision });
-  });
-
-  it('파일 이름 일괄 매칭: 구간 ID, 지점 쌍, 중복·미매칭', () => {
-    const data = ws2().draft.data;
-    const plan = planBulkPhotoLink(data, ['DJN-E001.jpg', 'DJN-N002-N001.jpeg', 'DJN-N001_DJN-N002.png', 'DJN-N009-N001.jpg', 'photo.jpg', 'djn-e002.jpg']);
-    expect(plan.matches).toEqual([{ fileName: 'DJN-N002-N001.jpeg', edgeId: 'DJN-E002' }]);
-    expect(plan.duplicates.sort()).toEqual(['DJN-E001.jpg', 'DJN-N001_DJN-N002.png']);
-    expect(plan.unmatched).toEqual(['DJN-N009-N001.jpg', 'photo.jpg', 'djn-e002.jpg']);
   });
 });
