@@ -11,7 +11,7 @@ import {
   type Viewport,
 } from '../../domain/coords/viewport';
 
-export type EditMode = 'select' | 'addNode' | 'connect';
+export type EditMode = 'select' | 'addNode' | 'connect' | 'view';
 
 export interface MapCanvasProps {
   viewBox: ViewBox;
@@ -32,6 +32,8 @@ export interface MapCanvasProps {
   onCursorChange: (mapPoint: Point | null) => void;
   /** 사진 assetId → URL. 사진이 있는 구간에 카메라 표시와 미리보기를 보여 줍니다. */
   photoUrls?: ReadonlyMap<string, string>;
+  /** 미리보기: 경로 구간 ID(순서대로). 주어지면 나머지 구간은 흐리게 표시합니다. */
+  routeEdgeIds?: readonly string[];
   /** 층이 바뀔 때마다 다른 key를 주어 화면 상태(배율)를 초기화합니다. */
   resetKey: string;
 }
@@ -57,7 +59,7 @@ const EDGE_COLORS: Record<DirectedEdge['kind'], string> = {
 export function MapCanvas(props: MapCanvasProps) {
   const { viewBox, mapUrl, nodes, edges, selectedNodeId, onSelectNode, onCursorChange, resetKey } = props;
   const { selectedEdgeId = null, pendingNodeId = null, mode = 'select', onSelectEdge, onBackgroundClick, onNodeMove, onMidpointsChange } = props;
-  const { photoUrls } = props;
+  const { photoUrls, routeEdgeIds } = props;
   const [hoverPhoto, setHoverPhoto] = useState<{ url: string; edgeId: string; x: number; y: number } | null>(null);
   const [dragPreview, setDragPreview] = useState<{ kind: 'node' | 'mid'; id: string; index: number; point: Point } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -251,14 +253,16 @@ export function MapCanvas(props: MapCanvasProps) {
                   if (edge.geometry.length < 2) return null;
                   const pts = edgePoints(edge).map((p) => `${p.x},${p.y}`).join(' ');
                   const selected = edge.id === selectedEdgeId;
+                  const onRoute = routeEdgeIds?.includes(edge.id) ?? false;
+                  const dim = routeEdgeIds !== undefined && !onRoute;
                   return (
-                    <g key={edge.id} className={selected ? 'map-edge selected' : 'map-edge'}>
+                    <g key={edge.id} className={selected ? 'map-edge selected' : onRoute ? 'map-edge on-route' : 'map-edge'} opacity={dim ? 0.2 : 1} data-route-edge-id={onRoute ? edge.id : undefined}>
                       <polyline points={pts} fill="none" stroke="transparent" strokeWidth={14} vectorEffect="non-scaling-stroke"
                         data-edge-id={edge.id}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={() => mode === 'select' && onSelectEdge?.(edge.id)} />
                       <polyline points={pts} fill="none" stroke={EDGE_COLORS[edge.kind]}
-                        strokeWidth={selected ? 5 : 3} strokeOpacity={selected ? 1 : 0.75}
+                        strokeWidth={selected ? 7 : onRoute ? 5 : 3} strokeOpacity={selected || onRoute ? 1 : 0.75}
                         strokeDasharray={edge.status === 'open' ? undefined : '6 4'}
                         markerMid="none" vectorEffect="non-scaling-stroke" pointerEvents="none" />
                     </g>
@@ -289,6 +293,21 @@ export function MapCanvas(props: MapCanvasProps) {
                     </g>
                   );
                 })}
+                {routeEdgeIds &&
+                  edges.map((edge) => {
+                    const i = routeEdgeIds.indexOf(edge.id);
+                    if (i < 0 || edge.geometry.length < 2) return null;
+                    const p = pointAlong(edgePoints(edge), 0.6);
+                    const r = 10 / viewport.scale;
+                    return (
+                      <g key={`step-${edge.id}`} className="map-step-no" pointerEvents="none">
+                        <circle cx={p.x} cy={p.y} r={r} fill="#2f6fde" stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                        <text x={p.x} y={p.y} fontSize={11 / viewport.scale} fill="#fff" textAnchor="middle" dominantBaseline="central" fontWeight={700}>
+                          {i + 1}
+                        </text>
+                      </g>
+                    );
+                  })}
                 {edges
                   .filter((edge) => edge.id === selectedEdgeId && edge.geometry.length > 2)
                   .flatMap((edge) =>
