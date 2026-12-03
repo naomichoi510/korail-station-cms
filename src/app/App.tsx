@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CloudSyncPanel } from '../cloud/CloudSyncPanel';
 import type { EdgeKind, Point } from '../contract';
 import {
   addEdge,
@@ -300,6 +301,7 @@ export function App() {
       </header>
 
       <nav className="panel panel-left" aria-label="층과 구간">
+        <CloudSyncPanel key={data.station.id} workspace={ws} />
         {previewing ? (
           isTest ? (
             <PreviewCaseList data={data} cases={ROUTE_FIXTURES.cases} selectedId={previewCaseId} onSelect={selectPreviewCase} />
