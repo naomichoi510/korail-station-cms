@@ -12,3 +12,8 @@ private-data/
 test-results/
 playwright-report/
 dist-preview/
+
+# 로컬 Cloudflare Secret 파일은 예시를 제외하고 추적하지 않습니다.
+.dev.vars
+.dev.vars.*
+!.dev.vars.example

@@ -27,4 +27,16 @@ describe('독립 클라우드 클라이언트', () => {
     await expect(createStationCloudClient('http://127.0.0.1', async () => new Response('', { status: 409 })).save(imported.ws, revision)).rejects.toThrow('409');
     expect(JSON.stringify(imported.ws.draft)).toBe(before);
   });
+  it('새 사진의 provided/pending은 파일·API 전송 0회로 차단하며 상태를 보정하지 않는다', async () => {
+    const bytes = new Uint8Array(readFileSync('contract/v1.1/mock-station.zip'));
+    const imported = await importStationZip(bytes, { parser: new DOMParser(), decode: async () => ({ width: 640, height: 480 }) });
+    expect(imported.ok).toBe(true); if (!imported.ok) return;
+    const workspace = { ...imported.ws, draft: { ...imported.ws.draft, data: { ...imported.ws.draft.data,
+      assets: imported.ws.draft.data.assets.map((asset, index) => index === 0 ? { ...asset, source: 'provided' as const, usageApproval: { status: 'pending' as const, evidenceRef: null } } : asset),
+    } } };
+    const before = JSON.stringify(workspace.draft); let calls = 0;
+    const client = createStationCloudClient('http://127.0.0.1', async () => { calls++; return new Response('{}'); });
+    await expect(client.save(workspace, revision)).rejects.toThrow('media-rights-required');
+    expect(calls).toBe(0); expect(JSON.stringify(workspace.draft)).toBe(before);
+  });
 });
