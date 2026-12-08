@@ -11,3 +11,6 @@ private-data/
 test-results/
 playwright-report/
 dist-preview/
+
+# 미리보기용 지도 편집기 복사본 (편집기 저장소에서 가져옴)
+src/ui/admin/preview/vendor/

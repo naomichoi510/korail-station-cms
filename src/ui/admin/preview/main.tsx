@@ -15,6 +15,55 @@ import { BUS_SUMMARY_COLUMNS, ExitScreen, PARKING_SUMMARY_COLUMNS, type SummaryS
 import { busRowsForExit, parkingRowsForExit, type ExitView } from '../data/exitView';
 import type { ItemRow } from '../data/itemRow';
 import type { DropdownOption } from '../components/Dropdown';
+import { FloorListScreen, type FloorCardView } from '../screens/FloorListScreen';
+import { MapEditScreen, type FloorMenuAction } from '../screens/MapEditScreen';
+import { FloorModal } from '../components/FloorModal';
+import { ConfirmDeleteModal } from '../components/ConfirmDelete';
+import djn3f from '../../../data/stations/djn-3f.svg?raw';
+import testFloor from '../../../../contract/v1.1/assets/TEST-A001.svg?raw';
+
+/*
+ * 지도 편집기 HTML: 편집기 저장소(wayfinding-map-editor)의 index.html을 vendor/map-editor.html로 복사해 두면
+ * 미리보기에서 iframe(srcdoc)으로 띄움. 파일이 없으면 안내만 보여 줌(저장소에는 넣지 않음).
+ * 실제 앱에서는 editorUrl(배포된 편집기 주소)을 씀.
+ */
+const EDITOR_HTML =
+  Object.values(
+    import.meta.glob<string>('./vendor/map-editor.html', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }),
+  )[0] ?? null;
+
+interface PreviewFloor {
+  id: string;
+  name: string;
+  svgName: string;
+  sourceName: string;
+  scaleText: string;
+  svgText: string;
+}
+const svgUrl = (text: string) => URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+const INITIAL_FLOORS: PreviewFloor[] = [
+  // 3층: 저장소에 있는 대전역 3층 지도(src/data/stations/djn-3f.svg) · 2층: 계약 패키지의 시험용 지도
+  {
+    id: 'DJN-F003',
+    name: '3층',
+    svgName: 'djn-3f.svg',
+    sourceName: 'A-301_3층평면도.pdf',
+    scaleText: '1단위 = 0.133m',
+    svgText: djn3f,
+  },
+  {
+    id: 'DJN-F002',
+    name: '2층',
+    svgName: 'TEST-A001.svg (시험용)',
+    sourceName: '',
+    scaleText: '',
+    svgText: testFloor,
+  },
+];
 
 const NODES: (DropdownOption & { floor: string })[] = [
   { id: 'EX-N006', title: '동측출입구 N006', meta: '2층', floor: '2층' },
@@ -22,9 +71,26 @@ const NODES: (DropdownOption & { floor: string })[] = [
   { id: 'EX-N014', title: '남측출입구 N014', meta: '1층', floor: '1층' },
   { id: 'EX-N021', title: '3층 맞이방 N021', meta: '3층', floor: '3층' },
 ];
-const item = (id: string, fields: ItemRow['fields'], photo: string | null, visible = true): ItemRow => ({ id, fields, photo: photo ? { name: photo, url: null } : null, visible });
+const item = (id: string, fields: ItemRow['fields'], photo: string | null, visible = true): ItemRow => ({
+  id,
+  fields,
+  photo: photo ? { name: photo, url: null } : null,
+  visible,
+});
 const fac = (id: string, name: string, node: string, hours: string, photo: string | null, extra: Partial<ItemRow['fields']> = {}, visible = true) =>
-  item(id, { name, arrivalNodeId: node, hours, closedDays: ['연중무휴'], status: 'open', ...extra } as ItemRow['fields'], photo, visible);
+  item(
+    id,
+    {
+      name,
+      arrivalNodeId: node,
+      hours,
+      closedDays: ['연중무휴'],
+      status: 'open',
+      ...extra,
+    } as ItemRow['fields'],
+    photo,
+    visible,
+  );
 
 const TOILETS: ItemRow[] = [
   fac('T-01', '여객화장실(남)', 'EX-N006', '05:00 ~ 24:00', 'A-101_1층평면도.jpg'),
@@ -49,25 +115,85 @@ const BUSES: ItemRow[] = [
   bus('B-04', '311', '대전역 종점, 유성온천역 방면 환승 가능', 'EX-N011', 'EX-N031', null, false),
   bus('B-05', '급행1', '반석역 방면', 'EX-N006', 'EX-N030', 'express1_east.jpg'),
 ];
-const SUBWAYS: ItemRow[] = [item('S-01', { line: '1호선', mainStation: '반석역 방면', arrivalNodeId: 'EX-N014', stopNodeId: 'EX-N033' }, null)];
-const TAXIS: ItemRow[] = [
-  item('X-01', { name: '동광장 택시 승강장', arrivalNodeId: 'EX-N006' }, 'taxi_east_plaza.jpg'),
-  item('X-02', { name: '서광장 택시 승강장', arrivalNodeId: 'EX-N011' }, null),
+const SUBWAYS: ItemRow[] = [
+  item(
+    'S-01',
+    {
+      line: '1호선',
+      mainStation: '반석역 방면',
+      arrivalNodeId: 'EX-N014',
+      stopNodeId: 'EX-N033',
+    },
+    null,
+  ),
 ];
+const TAXIS: ItemRow[] = [item('X-01', { name: '동광장 택시 승강장', arrivalNodeId: 'EX-N006' }, 'taxi_east_plaza.jpg'), item('X-02', { name: '서광장 택시 승강장', arrivalNodeId: 'EX-N011' }, null)];
 const PARKINGS: ItemRow[] = [
-  item('P-01', { name: '동광장 공영주차장', hours: '00:00 ~ 24:00', spaces: '320면', arrivalNodeId: 'EX-N006' }, 'parking_east_main.jpg'),
-  item('P-02', { name: '동광장 제2주차장', hours: '06:00 ~ 23:00', spaces: '120면', arrivalNodeId: 'EX-N006' }, null),
-  item('P-03', { name: '서광장 공영주차장', hours: '00:00 ~ 24:00', spaces: '410면', arrivalNodeId: 'EX-N011' }, 'parking_west_main.jpg'),
-  item('P-04', { name: '서광장 환승주차장', hours: '05:00 ~ 01:00', spaces: '85면', arrivalNodeId: 'EX-N011' }, null, false),
+  item(
+    'P-01',
+    {
+      name: '동광장 공영주차장',
+      hours: '00:00 ~ 24:00',
+      spaces: '320면',
+      arrivalNodeId: 'EX-N006',
+    },
+    'parking_east_main.jpg',
+  ),
+  item(
+    'P-02',
+    {
+      name: '동광장 제2주차장',
+      hours: '06:00 ~ 23:00',
+      spaces: '120면',
+      arrivalNodeId: 'EX-N006',
+    },
+    null,
+  ),
+  item(
+    'P-03',
+    {
+      name: '서광장 공영주차장',
+      hours: '00:00 ~ 24:00',
+      spaces: '410면',
+      arrivalNodeId: 'EX-N011',
+    },
+    'parking_west_main.jpg',
+  ),
+  item(
+    'P-04',
+    {
+      name: '서광장 환승주차장',
+      hours: '05:00 ~ 01:00',
+      spaces: '85면',
+      arrivalNodeId: 'EX-N011',
+    },
+    null,
+    false,
+  ),
 ];
 
 // 출입구 예시 (Figma 558:7508 사이드바·표 값). TODO(contract): v1.1에 출입구 없음
 // 출입구 지점(nodeId)은 교통수단 표의 정류장·길안내 도착 지점 드롭다운에 출입구 이름으로 나옵니다.
 // TODO(stage): 길안내 편집에서 노드를 추가해야 나타나는 값. 지금은 더미.
 const INITIAL_EXITS: ExitView[] = [
-  { id: 'EXIT_WEST', name: '서광장', nodeId: 'EX-N031', nearNodeIds: ['EX-N011'] },
-  { id: 'EXIT_EAST', name: '동광장', nodeId: 'EX-N030', nearNodeIds: ['EX-N006'] },
-  { id: 'EXIT_0', name: '0번 출구', nodeId: 'EX-N033', nearNodeIds: ['EX-N014'] },
+  {
+    id: 'EXIT_WEST',
+    name: '서광장',
+    nodeId: 'EX-N031',
+    nearNodeIds: ['EX-N011'],
+  },
+  {
+    id: 'EXIT_EAST',
+    name: '동광장',
+    nodeId: 'EX-N030',
+    nearNodeIds: ['EX-N006'],
+  },
+  {
+    id: 'EXIT_0',
+    name: '0번 출구',
+    nodeId: 'EX-N033',
+    nearNodeIds: ['EX-N014'],
+  },
 ];
 const place = (id: string, name: string, description: string, mapUrl: string, photo: string | null, visible = true) => item(id, { name, description, mapUrl }, photo, visible);
 const INITIAL_PLACES: [string, ItemRow[]][] = [
@@ -134,20 +260,74 @@ function Preview() {
   const [exitId, setExitId] = useState('EXIT_EAST');
   const [placesBy, setPlacesBy] = useState(() => new Map(INITIAL_PLACES));
   const [highlight, setHighlight] = useState<string | null>(null);
+  const [mapView, setMapView] = useState<null | 'list' | { floorId: string }>(null);
+  const [floors, setFloors] = useState(INITIAL_FLOORS);
+  const [floorUrls] = useState(() => new Map<string, string>());
+  const [floorModal, setFloorModal] = useState(false);
+  const [floorDelete, setFloorDelete] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const urlOf = (f: PreviewFloor) => {
+    let u = floorUrls.get(f.id);
+    if (!u) floorUrls.set(f.id, (u = svgUrl(f.svgText)));
+    return u;
+  };
+  const say = (t: string) => {
+    setToast(t);
+    window.setTimeout(() => setToast((cur) => (cur === t ? null : cur)), 2600);
+  };
+  const onFloorMenu = (floorId: string, action: FloorMenuAction) => {
+    if (action === 'delete') setFloorDelete(floorId);
+    else if (action === 'edit') say('층 정보 수정: 층 추가 창과 같은 양식으로 열 예정이에요 (TODO).');
+    else if (action === 'replace-svg') say('지도 SVG 교체: 계약에 층 지도 교체 명령이 없어 개발자 확인이 필요해요 (TODO).');
+    else say('평면도 교체: 원본 평면도는 계약 v1.1에 자리가 없어요 (TODO).');
+  };
 
   // 출입구 = 정류장·길안내 도착 지점 드롭다운의 선택지
-  const exitOptions: DropdownOption[] = exits.map((e) => ({ id: e.nodeId, title: e.name, meta: '출입구' }));
+  const exitOptions: DropdownOption[] = exits.map((e) => ({
+    id: e.nodeId,
+    title: e.name,
+    meta: '출입구',
+  }));
   const nodeTitle = (id: string) => [...exitOptions, ...NODES].find((n) => n.id === id)?.title ?? '';
   const exit = exits.find((e) => e.id === exitId) ?? exits[0] ?? null;
   const cat = cats.find((c) => c.id === catId) ?? cats[0]!;
-  const hhmm = savedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
-  const nav = (m: AdminMenu) => cats.filter((c) => c.menu === m).map((c) => ({ id: c.id, name: c.name, count: rowsBy.get(c.id)?.length ?? 0 }));
+  const hhmm = savedAt.toLocaleTimeString('ko-KR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const nav = (m: AdminMenu) =>
+    cats
+      .filter((c) => c.menu === m)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        count: rowsBy.get(c.id)?.length ?? 0,
+      }));
   const sectionsFor = (e: ExitView): SummarySection[] =>
     cats
       .flatMap((c): SummarySection[] => {
         const rows = rowsBy.get(c.id) ?? [];
-        if (c.type === 'bus') return [{ categoryId: c.id, title: c.name, columns: BUS_SUMMARY_COLUMNS(nodeTitle), photoWidth: 220, rows: busRowsForExit(e, rows) }];
-        if (c.type === 'parking') return [{ categoryId: c.id, title: c.name, columns: PARKING_SUMMARY_COLUMNS(nodeTitle), photoWidth: 220, rows: parkingRowsForExit(e, rows) }];
+        if (c.type === 'bus')
+          return [
+            {
+              categoryId: c.id,
+              title: c.name,
+              columns: BUS_SUMMARY_COLUMNS(nodeTitle),
+              photoWidth: 220,
+              rows: busRowsForExit(e, rows),
+            },
+          ];
+        if (c.type === 'parking')
+          return [
+            {
+              categoryId: c.id,
+              title: c.name,
+              columns: PARKING_SUMMARY_COLUMNS(nodeTitle),
+              photoWidth: 220,
+              rows: parkingRowsForExit(e, rows),
+            },
+          ];
         return [];
       })
       .filter((sec) => sec.rows.length > 0);
@@ -186,12 +366,22 @@ function Preview() {
         } else {
           setMenu(m);
           setNotice(null);
+          setMapView(null);
         }
       }}
-      exits={exits.map((e) => ({ id: e.id, name: e.name, count: sectionsFor(e).reduce((n, sec) => n + sec.rows.length, 0) + (placesBy.get(e.id)?.length ?? 0) }))}
+      exits={exits.map((e) => ({
+        id: e.id,
+        name: e.name,
+        count: sectionsFor(e).reduce((n, sec) => n + sec.rows.length, 0) + (placesBy.get(e.id)?.length ?? 0),
+      }))}
       onCreateExit={(name) => {
         const n = ++exitSeq;
-        const e: ExitView = { id: `EXIT_NEW_${n}`, name, nodeId: `EXIT-NODE-NEW-${n}`, nearNodeIds: [] };
+        const e: ExitView = {
+          id: `EXIT_NEW_${n}`,
+          name,
+          nodeId: `EXIT-NODE-NEW-${n}`,
+          nearNodeIds: [],
+        };
         setExits([...exits, e]);
         setPlacesBy(new Map(placesBy).set(e.id, []));
         setExitId(e.id);
@@ -259,8 +449,39 @@ function Preview() {
       unsavedCount={changed.size}
       onSave={() => (setChanged(new Set()), setSavedAt(new Date()))}
       onBackup={() => undefined}
+      fullBleed={menu === 'home' && mapView !== null && mapView !== 'list'}
     >
-      {menu === 'home' && !notice ? (
+      {menu === 'home' && mapView !== null && mapView !== 'list' ? (
+        EDITOR_HTML ? (
+          <MapEditScreen
+            editorSrcDoc={EDITOR_HTML.replace('<html lang="ko">', '<html lang="ko" data-embed="1">')}
+            floors={floors.map((f) => ({ id: f.id, name: f.name, code: f.id }))}
+            selectedId={mapView.floorId}
+            svgText={floors.find((f) => f.id === mapView.floorId)?.svgText ?? null}
+            onSelectFloor={(floorId) => setMapView({ floorId })}
+            onAddFloor={() => setFloorModal(true)}
+            onFloorMenu={onFloorMenu}
+            onChanged={() => markChanged(`map:${mapView.floorId}`)}
+          />
+        ) : (
+          <p style={{ padding: 40 }}>미리보기에 지도 편집기 파일(preview/vendor/map-editor.html)이 없어요.</p>
+        )
+      ) : menu === 'home' && mapView === 'list' ? (
+        <FloorListScreen
+          floors={floors.map(
+            (f): FloorCardView => ({
+              id: f.id,
+              name: f.name,
+              previewUrl: urlOf(f),
+              svgName: f.svgName,
+              sourceName: f.sourceName,
+              scaleText: f.scaleText,
+            }),
+          )}
+          onOpen={(floorId) => setMapView({ floorId })}
+          onAdd={() => setFloorModal(true)}
+        />
+      ) : menu === 'home' && !notice ? (
         <HomeScreen
           stations={stations}
           stationId={stationId}
@@ -275,10 +496,13 @@ function Preview() {
             markChanged(`station:${id}`);
             return null;
           }}
-          onShortcut={(to) => setNotice(to === 'map' ? '지도 편집(층 목록 → 지도 편집)은 다음 단계에서 연결해요.' : to === 'route' ? '길안내 편집은 마지막 단계에서 연결해요.' : '경로 미리보기는 경로 엔진이 완성된 뒤 연결해요.')}
+          onShortcut={(to) => (to === 'map' ? setMapView('list') : setNotice(to === 'route' ? '길안내 편집은 마지막 단계에서 연결해요.' : '경로 미리보기는 경로 엔진이 완성된 뒤 연결해요.'))}
           operatingInfo={opInfo}
           onOperatingInfoChange={(values) => {
-            const next = opInfo.map((o, i) => ({ ...o, value: values[i] ?? o.value }));
+            const next = opInfo.map((o, i) => ({
+              ...o,
+              value: values[i] ?? o.value,
+            }));
             if (next.some((o, i) => o.value !== opInfo[i]!.value)) markChanged('station:operatingInfo');
             setOpInfo(next);
           }}
@@ -319,6 +543,48 @@ function Preview() {
         <TransportScreen key={cat.id} type={cat.type} categoryName={cat.name} nodeOptions={[...exitOptions, ...NODES]} exitNodeOptions={exitOptions} highlightRowId={highlight} {...tableProps} />
       ) : (
         <p style={{ padding: 40 }}>다음 단계에서 만들 화면이에요.</p>
+      )}
+      {floorModal && (
+        <FloorModal
+          onCancel={() => setFloorModal(false)}
+          onSubmit={(v) => {
+            // 앱에서는 기존 addFloorWithMap + setFloorScale로 저장. 미리보기는 목록에만 추가
+            const id = `DJN-F${String(v.floorNumber).padStart(3, '0')}`;
+            if (floors.some((f) => f.id === id)) return `${v.floorNumber}층이 이미 있어요.`;
+            void v.map.bytes.text().then((svgText) => {
+              const f: PreviewFloor = {
+                id,
+                name: v.nameKo,
+                svgName: v.svgName,
+                sourceName: v.source?.name ?? '',
+                scaleText: v.scale ? `1단위 = ${v.scale.metersPerUnit}m` : '',
+                svgText,
+              };
+              setFloors((cur) => [...cur, f].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)));
+            });
+            markChanged(`floor:${id}`);
+            setFloorModal(false);
+            return null;
+          }}
+        />
+      )}
+      {floorDelete && (
+        <ConfirmDeleteModal
+          title={`${floors.find((f) => f.id === floorDelete)?.name ?? ''}을 삭제할까요?`}
+          onCancel={() => setFloorDelete(null)}
+          onConfirm={() => {
+            const rest = floors.filter((f) => f.id !== floorDelete);
+            setFloors(rest);
+            markChanged(`floor:${floorDelete}`);
+            setFloorDelete(null);
+            if (mapView !== null && mapView !== 'list' && mapView.floorId === floorDelete) setMapView(rest[0] ? { floorId: rest[0].id } : 'list');
+          }}
+        />
+      )}
+      {toast && (
+        <div className="preview-toast" role="status">
+          {toast}
+        </div>
       )}
     </AdminShell>
   );

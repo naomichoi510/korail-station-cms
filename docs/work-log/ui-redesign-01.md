@@ -30,3 +30,30 @@ v1.1에 없는 값(시설 운영 시간·휴무·상태·사진·웹 노출, 교
 ## 미실행
 
 - 새 화면을 앱에 연결하는 일(기본정보 단계에서 `src/app/main.tsx` 변경과 E2E 영향 확인 후 진행).
+
+## 5단계: 지도 편집기 (Figma 558:8018 · 558:8068 · 558:7599)
+
+### 만든 것 (CMS, src/ui/admin)
+- `screens/FloorListScreen.tsx`: 층 목록 카드(지도 미리보기 `<img>` · 지도 SVG · 원본 평면도 · 축척 · `지도 편집`)와 점선 `층 추가` 카드. 기본정보의 `지도 편집` 바로가기로 들어감(사이드바는 기본정보 선택 상태, Figma와 같음).
+- `components/FloorModal.tsx`: 층 추가 창. 층 번호(정수 1 이상, 기존 addFloorWithMap 규칙) · 이름 · 지도 SVG(기존 `inspectSvgFile`로 검사) · 원본 평면도(화면만, TODO(contract)) · 축척(지도 1단위 = ? m, 축척 근거 — 기존 setFloorScale 입력과 같음).
+- `screens/MapEditScreen.tsx`: 상단 바 아래를 편집기 iframe이 꽉 채움. CMS ↔ 편집기는 postMessage만 쓰고, 보낸 창과 origin을 확인. 축척은 이 화면에 보이지 않음(사용자 결정).
+- `AdminShell.tsx`: `fullBleed` 속성 추가(지도 편집 화면에서 왼쪽 메뉴 숨김). 다른 속성·동작은 그대로.
+- 미리보기: 3층은 저장소의 `src/data/stations/djn-3f.svg`, 2층은 계약 패키지의 시험용 `TEST-A001.svg`. 편집기 HTML은 `preview/vendor/map-editor.html`(git 제외)에 복사해 srcdoc으로 띄움.
+
+### 편집기 저장소 (wayfinding-map-editor, 브랜치 ui/redesign-map-01, PR #1)
+- CMS와 같은 색 토큰, 지도가 화면을 채우고 도구 패널(층 · 블록 · 아이콘 · 평면도 투명도 · 요소 목록)이 위에 뜸.
+- `?embed=1`(또는 `<html data-embed="1">`)이면 머리줄을 숨기고 층 목록을 보여 줌. 메시지: `wf:ready` · `wf:floors` · `wf:load` · `wf:select-floor` · `wf:add-floor` · `wf:floor-menu` · `wf:changed`.
+- 지도 열기·내보내기·저장·좌표 코드는 손대지 않음. 새 코드는 `window.__ed`만 씀.
+
+### 확인한 것
+- 편집기가 내보내는 SVG는 `map-additions` 안에 `<style>`을 넣음 → 기존 `inspectSvgFile`의 허용 요소 목록에 `style`이 없어 그대로는 통과하지 못함. 어느 쪽을 바꿀지 개발자 결정 필요(둘 다 기능 코드라 손대지 않음).
+- 계약 v1.1에 '층 지도 교체' 명령이 없어, 편집한 SVG를 저장하는 연결은 TODO(domain).
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+| --- | --- |
+| `npm run typecheck` · `npm run lint` | 통과 |
+| `npx vitest run` | 101개 통과 |
+| `npx playwright test` | 8개 통과 |
+| `npm run build` | 통과 |
+| `npm run verify:contract` | 통과 (계약 패키지 변경 없음) |

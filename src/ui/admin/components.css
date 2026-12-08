@@ -325,3 +325,48 @@
 .station-add__error { color: var(--red-500); font: 500 12px/1.4 var(--font-admin); }
 .station-add__actions { display: flex; justify-content: flex-end; gap: 6px; }
 .dropdown--station .dropdown-item { width: 100%; }
+
+/* ---------- 지도 편집기: 층 목록 (558:8018) ---------- */
+.floor-grid { display: flex; flex-wrap: wrap; gap: 17px; align-content: flex-start; overflow-y: auto; min-height: 0; padding: 8px 0 20px 2px; }
+.floor-card { width: 337px; max-width: 100%; display: flex; flex-direction: column; gap: 23px; padding: 20px; border-radius: var(--radius-20); background: var(--neutral-0); box-shadow: var(--shadow-card); }
+.floor-card__body { display: flex; flex-direction: column; gap: 14px; }
+.floor-card__names { display: flex; flex-direction: column; gap: 2px; }
+.floor-card__names h2 { margin: 0; color: var(--neutral-900); }
+.floor-card__names p { color: var(--neutral-500); }
+.map-preview { height: 135px; border-radius: var(--radius-8); background: var(--neutral-200); overflow: hidden; display: grid; place-items: center; }
+.map-preview img { width: 100%; height: 100%; object-fit: contain; background: var(--neutral-50); }
+.floor-card__facts { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.floor-card__facts div { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.floor-card__facts dt { width: 70px; flex: none; color: var(--blue-500); }
+.floor-card__facts dd { margin: 0; color: var(--neutral-900); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm .floor-card__button { height: 30px; width: 100%; }
+.add-floor-card { width: 337px; max-width: 100%; min-height: 367px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border-radius: var(--radius-20); border: 1.5px dashed var(--neutral-200); background: var(--neutral-0); color: var(--neutral-900); }
+.add-floor-card:hover { border-color: var(--blue-400); }
+.add-floor-card__icon { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--blue-50); color: var(--neutral-600); }
+/* 층 추가 모달 (558:8068) */
+.adm .modal--floor { width: 929px; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); padding: 0; gap: 0; overflow: auto; }
+.modal__bar { display: flex; align-items: center; gap: 12px; padding: 18px 24px; }
+.modal__bar .modal__title { flex: 1; }
+.modal__x { color: var(--neutral-500); display: grid; place-items: center; }
+.modal__body { padding: 18px 24px; display: flex; flex-direction: column; gap: 4px; }
+.modal__actions { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 24px; }
+.modal__actions .btn--secondary { width: 72px; }
+.modal__problems { margin: 8px 0 0; padding-left: 18px; color: var(--red-500); font: 500 12px/1.4 var(--font-admin); }
+.form-row { display: flex; gap: 8px; min-width: 0; }
+.form-field { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.form-field__label { color: var(--neutral-600); display: inline-flex; gap: 2px; }
+.form-field__req { color: var(--red-500); margin-left: 4px; }
+.form-field__label .form-field__req { margin-left: 0; }
+.file-slot { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+.file-slot__title { color: var(--neutral-900); }
+.file-slot__row { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--radius-8); background: var(--neutral-50); }
+.file-slot__texts { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.file-slot__texts p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-slot__meta { color: var(--neutral-500); }
+.form-scale { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
+
+/* ---- 지도 편집 (Figma 558:7599): 상단 바 아래를 편집기가 꽉 채움 ---- */
+.adm-full { flex: 1; min-height: 0; display: flex; }
+.map-edit { flex: 1; min-width: 0; min-height: 0; display: flex; background: var(--neutral-100); }
+.map-edit__frame { flex: 1; width: 100%; height: 100%; border: 0; display: block; }
+.preview-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; background: var(--neutral-900); color: var(--neutral-0); padding: 9px 16px; border-radius: var(--radius-999); font-size: 12.5px; }

@@ -37,6 +37,8 @@ export interface AdminShellProps {
   unsavedCount: number;
   onSave: () => void;
   onBackup: () => void;
+  /** 지도 편집 화면처럼 왼쪽 메뉴 없이 본문이 화면을 꽉 채울 때 (Figma 558:7599) */
+  fullBleed?: boolean;
   children: ReactNode;
 }
 
@@ -62,83 +64,87 @@ export function AdminShell(p: AdminShellProps) {
   return (
     <div className="adm adm-page">
       <TopBar saveLabel={p.saveLabel} saveError={p.saveError ?? false} unsavedCount={p.unsavedCount} onSave={p.onSave} onBackup={p.onBackup} />
-      <div className="adm-body">
-        <SubNav>
-          <NavItem icon={<IconInfo />} label="기본정보" active={p.menu === 'home'} onClick={() => p.onMenu('home')} />
-          {/* TODO(spec): Figma 558:7508은 출입구 목록을 '편의시설 분류' 아래에 그렸지만, 명세(사이드바 설명)대로 '출입구' 아래에 둠 — 미정 사항 확인 필요 */}
-          <NavItem icon={<IconFlag />} label="출입구" expandable open={p.openMenus.has('exits')} onClick={() => p.onMenu('exits')} />
-          {p.openMenus.has('exits') &&
-            list(
-              'exits',
-              '출입구',
-              p.exits,
-              addingExit,
-              <>
-                {addingExit && (
-                  <CategoryNameInput
-                    initial="새 출입구"
-                    label="새 출입구 이름"
-                    onSubmit={(name) => (p.onCreateExit(name), setAddingExit(false))}
-                    onCancel={() => setAddingExit(false)}
-                  />
-                )}
-                <CategoryAdd label="추가" onClick={() => setAddingExit(true)} />
-              </>,
-            )}
-          <NavItem icon={<IconRoute />} label="교통수단" expandable open={p.openMenus.has('transport')} onClick={() => p.onMenu('transport')} />
-          {p.openMenus.has('transport') &&
-            list(
-              'transport',
-              '분류',
-              p.transportCategories,
-              !!adding,
-              <>
-                {adding && (
-                  <CategoryNameInput
-                    initial={TRANSPORT_TYPES.find((t) => t.type === adding)!.newName}
-                    onSubmit={(name) => {
-                      p.onCreateTransportCategory(adding, name);
-                      setAdding(null);
-                    }}
-                    onCancel={() => setAdding(null)}
-                  />
-                )}
-                <CategoryAddMenu label="추가" open={typeMenuOpen} onOpenChange={setTypeMenuOpen}>
-                  {TRANSPORT_TYPES.map((t) => (
-                    <MenuItem
-                      key={t.type}
-                      title={t.title}
-                      description={t.description}
-                      onClick={() => {
-                        setTypeMenuOpen(false);
-                        setAdding(t.type);
-                      }}
+      {p.fullBleed ? (
+        <main className="adm-full">{p.children}</main>
+      ) : (
+        <div className="adm-body">
+          <SubNav>
+            <NavItem icon={<IconInfo />} label="기본정보" active={p.menu === 'home'} onClick={() => p.onMenu('home')} />
+            {/* TODO(spec): Figma 558:7508은 출입구 목록을 '편의시설 분류' 아래에 그렸지만, 명세(사이드바 설명)대로 '출입구' 아래에 둠 — 미정 사항 확인 필요 */}
+            <NavItem icon={<IconFlag />} label="출입구" expandable open={p.openMenus.has('exits')} onClick={() => p.onMenu('exits')} />
+            {p.openMenus.has('exits') &&
+              list(
+                'exits',
+                '출입구',
+                p.exits,
+                addingExit,
+                <>
+                  {addingExit && (
+                    <CategoryNameInput
+                      initial="새 출입구"
+                      label="새 출입구 이름"
+                      onSubmit={(name) => (p.onCreateExit(name), setAddingExit(false))}
+                      onCancel={() => setAddingExit(false)}
                     />
-                  ))}
-                </CategoryAddMenu>
-              </>,
-            )}
-          <NavItem icon={<IconStar />} label="편의시설 분류" expandable open={p.openMenus.has('facilities')} onClick={() => p.onMenu('facilities')} />
-          {p.openMenus.has('facilities') &&
-            list(
-              'facilities',
-              '분류',
-              p.facilityCategories,
-              addingFacility,
-              <>
-                {addingFacility && (
-                  <CategoryNameInput
-                    initial="새 분류"
-                    onSubmit={(name) => (p.onCreateFacilityCategory(name), setAddingFacility(false))}
-                    onCancel={() => setAddingFacility(false)}
-                  />
-                )}
-                <CategoryAdd label="추가" onClick={() => setAddingFacility(true)} />
-              </>,
-            )}
-        </SubNav>
-        <main className="adm-main">{p.children}</main>
-      </div>
+                  )}
+                  <CategoryAdd label="추가" onClick={() => setAddingExit(true)} />
+                </>,
+              )}
+            <NavItem icon={<IconRoute />} label="교통수단" expandable open={p.openMenus.has('transport')} onClick={() => p.onMenu('transport')} />
+            {p.openMenus.has('transport') &&
+              list(
+                'transport',
+                '분류',
+                p.transportCategories,
+                !!adding,
+                <>
+                  {adding && (
+                    <CategoryNameInput
+                      initial={TRANSPORT_TYPES.find((t) => t.type === adding)!.newName}
+                      onSubmit={(name) => {
+                        p.onCreateTransportCategory(adding, name);
+                        setAdding(null);
+                      }}
+                      onCancel={() => setAdding(null)}
+                    />
+                  )}
+                  <CategoryAddMenu label="추가" open={typeMenuOpen} onOpenChange={setTypeMenuOpen}>
+                    {TRANSPORT_TYPES.map((t) => (
+                      <MenuItem
+                        key={t.type}
+                        title={t.title}
+                        description={t.description}
+                        onClick={() => {
+                          setTypeMenuOpen(false);
+                          setAdding(t.type);
+                        }}
+                      />
+                    ))}
+                  </CategoryAddMenu>
+                </>,
+              )}
+            <NavItem icon={<IconStar />} label="편의시설 분류" expandable open={p.openMenus.has('facilities')} onClick={() => p.onMenu('facilities')} />
+            {p.openMenus.has('facilities') &&
+              list(
+                'facilities',
+                '분류',
+                p.facilityCategories,
+                addingFacility,
+                <>
+                  {addingFacility && (
+                    <CategoryNameInput
+                      initial="새 분류"
+                      onSubmit={(name) => (p.onCreateFacilityCategory(name), setAddingFacility(false))}
+                      onCancel={() => setAddingFacility(false)}
+                    />
+                  )}
+                  <CategoryAdd label="추가" onClick={() => setAddingFacility(true)} />
+                </>,
+              )}
+          </SubNav>
+          <main className="adm-main">{p.children}</main>
+        </div>
+      )}
     </div>
   );
 }
