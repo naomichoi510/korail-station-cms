@@ -17,7 +17,7 @@ import type { ItemRow } from '../data/itemRow';
 import type { DropdownOption } from '../components/Dropdown';
 import { FloorListScreen, type FloorCardView } from '../screens/FloorListScreen';
 import { MapEditScreen, type FloorMenuAction } from '../screens/MapEditScreen';
-import { FloorModal } from '../components/FloorModal';
+import { FloorModal, type FloorModalInitial, type FloorModalMode } from '../components/FloorModal';
 import { ConfirmDeleteModal } from '../components/ConfirmDelete';
 import { RouteEditScreen } from '../screens/RouteEditScreen';
 import { initialWorkspaces } from '../../workspace/workspaces';
@@ -45,29 +45,36 @@ const EDITOR_HTML =
 
 interface PreviewFloor {
   id: string;
+  floorNumber: number;
   name: string;
+  nameEn: string;
   svgName: string;
   sourceName: string;
-  scaleText: string;
+  scale: { metersPerUnit: number; evidence: string } | null;
   svgText: string;
 }
+const scaleText = (f: PreviewFloor) => (f.scale ? `1단위 = ${f.scale.metersPerUnit}m` : '');
 const svgUrl = (text: string) => URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
 const INITIAL_FLOORS: PreviewFloor[] = [
   // 3층: 저장소에 있는 대전역 3층 지도(src/data/stations/djn-3f.svg) · 2층: 계약 패키지의 시험용 지도
   {
     id: 'DJN-F003',
+    floorNumber: 3,
     name: '3층',
+    nameEn: '3F',
     svgName: 'djn-3f.svg',
     sourceName: 'A-301_3층평면도.pdf',
-    scaleText: '1단위 = 0.133m',
+    scale: { metersPerUnit: 0.133, evidence: '저장소 djnStation.ts의 축척 값' },
     svgText: djn3f,
   },
   {
     id: 'DJN-F002',
     name: '2층',
+    floorNumber: 2,
+    nameEn: '2F',
     svgName: 'TEST-A001.svg (시험용)',
     sourceName: '',
-    scaleText: '',
+    scale: null,
     svgText: testFloor,
   },
 ];
@@ -270,7 +277,8 @@ function Preview() {
   const [mapView, setMapView] = useState<null | 'list' | { floorId: string }>(null);
   const [floors, setFloors] = useState(INITIAL_FLOORS);
   const [floorUrls] = useState(() => new Map<string, string>());
-  const [floorModal, setFloorModal] = useState(false);
+  // 층 추가·수정·교체 창 (모두 같은 딤 + 모달)
+  const [floorModal, setFloorModal] = useState<null | { mode: FloorModalMode; floorId: string | null }>(null);
   const [floorDelete, setFloorDelete] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   // 길안내 편집: 앱과 같은 시작 작업본(TEST 합성 역, 계약 패키지 mockStation)을 쓰고, 바꿀 때는 기존 도메인 명령만 부름
@@ -296,9 +304,26 @@ function Preview() {
   };
   const onFloorMenu = (floorId: string, action: FloorMenuAction) => {
     if (action === 'delete') setFloorDelete(floorId);
-    else if (action === 'edit') say('층 정보 수정: 층 추가 창과 같은 양식으로 열 예정이에요 (TODO).');
-    else if (action === 'replace-svg') say('지도 SVG 교체: 계약에 층 지도 교체 명령이 없어 개발자 확인이 필요해요 (TODO).');
-    else say('평면도 교체: 원본 평면도는 계약 v1.1에 자리가 없어요 (TODO).');
+    else setFloorModal({ mode: action, floorId });
+  };
+  // 창에 채울 지금 값: 길안내 편집은 작업본(ws)의 층, 지도 편집기는 미리보기 층 목록
+  const floorInitial = (floorId: string | null): FloorModalInitial | undefined => {
+    if (!floorId) return undefined;
+    if (routeOpen) {
+      const f = routeWs.draft.data.floors.find((x) => x.id === floorId);
+      if (!f) return undefined;
+      const a = f.mapAssetId ? routeWs.draft.data.assets.find((x) => x.id === f.mapAssetId) : undefined;
+      return {
+        floorNumber: f.order,
+        nameKo: f.name.ko,
+        nameEn: f.name.en,
+        svgName: a?.path.split('/').pop() ?? '',
+        sourceName: '',
+        scale: f.metersPerUnit !== null ? { metersPerUnit: f.metersPerUnit, evidence: f.scaleEvidenceRef ?? '' } : null,
+      };
+    }
+    const f = floors.find((x) => x.id === floorId);
+    return f ? { floorNumber: f.floorNumber, nameKo: f.name, nameEn: f.nameEn, svgName: f.svgName, sourceName: f.sourceName, scale: f.scale } : undefined;
   };
 
   // 출입구 = 정류장·길안내 도착 지점 드롭다운의 선택지
@@ -474,7 +499,7 @@ function Preview() {
         setNotice(null);
         setMapView(null);
         setRouteOpen(false);
-        setFloorModal(false);
+        setFloorModal(null);
       }}
       fullBleed={menu === 'home' && (routeOpen || (mapView !== null && mapView !== 'list'))}
     >
@@ -489,8 +514,8 @@ function Preview() {
           onFloorChange={setRouteFloor}
           mapUrl={routeMapUrl}
           photoUrls={routePhotos}
-          onAddFloor={() => setFloorModal(true)}
-          onFloorMenu={() => say('층 메뉴(수정·지도 교체·평면도 교체·삭제)는 지도 편집기와 같아요. 미리보기에서는 지도 편집기에서 확인해 주세요.')}
+          onAddFloor={() => setFloorModal({ mode: 'add', floorId: null })}
+          onFloorMenu={(id, action) => (action === 'delete' ? say('층 삭제는 기존 기능에 없어요. 개발자 확인이 필요해요 (TODO).') : setFloorModal({ mode: action, floorId: id }))}
           onNotice={say}
         />
       ) : menu === 'home' && mapView !== null && mapView !== 'list' ? (
@@ -501,7 +526,7 @@ function Preview() {
             selectedId={mapView.floorId}
             svgText={floors.find((f) => f.id === mapView.floorId)?.svgText ?? null}
             onSelectFloor={(floorId) => setMapView({ floorId })}
-            onAddFloor={() => setFloorModal(true)}
+            onAddFloor={() => setFloorModal({ mode: 'add', floorId: null })}
             onFloorMenu={onFloorMenu}
             onChanged={() => markChanged(`map:${mapView.floorId}`)}
           />
@@ -517,11 +542,11 @@ function Preview() {
               previewUrl: urlOf(f),
               svgName: f.svgName,
               sourceName: f.sourceName,
-              scaleText: f.scaleText,
+              scaleText: scaleText(f),
             }),
           )}
           onOpen={(floorId) => setMapView({ floorId })}
-          onAdd={() => setFloorModal(true)}
+          onAdd={() => setFloorModal({ mode: 'add', floorId: null })}
         />
       ) : menu === 'home' && !notice ? (
         <HomeScreen
@@ -588,41 +613,75 @@ function Preview() {
       )}
       {floorModal && (
         <FloorModal
-          onCancel={() => setFloorModal(false)}
+          key={`${floorModal.mode}:${floorModal.floorId ?? ''}`}
+          mode={floorModal.mode}
+          {...(floorModal.floorId ? { initial: floorInitial(floorModal.floorId)! } : {})}
+          onCancel={() => setFloorModal(null)}
           onSubmit={(v) => {
+            const { mode, floorId } = floorModal;
             if (routeOpen) {
-              // 길안내 편집에서 연 층 추가: 기존 addFloorWithMap(+ 축척이 있으면 setFloorScale)로 작업본에 바로 추가
-              const r = addFloorWithMap(routeWs, v.floorNumber, { ko: v.nameKo, en: v.nameEn }, v.map);
-              if (!r.ok) return r.message;
-              let next = r.value;
-              const added = next.draft.data.floors.find((f) => f.order === v.floorNumber);
-              if (v.scale && added) {
-                const sc = setFloorScale(next, added.id, v.scale.metersPerUnit, v.scale.evidence || null);
-                if (!sc.ok) return sc.message;
-                next = sc.value;
+              if (mode === 'add') {
+                // 길안내 편집에서 연 층 추가: 기존 addFloorWithMap(+ 축척이 있으면 setFloorScale)로 작업본에 바로 추가
+                if (!v.map) return '지도 SVG 파일을 고르세요.';
+                const r = addFloorWithMap(routeWs, v.floorNumber, { ko: v.nameKo, en: v.nameEn }, v.map);
+                if (!r.ok) return r.message;
+                let next = r.value;
+                const added = next.draft.data.floors.find((f) => f.order === v.floorNumber);
+                if (v.scale && added) {
+                  const sc = setFloorScale(next, added.id, v.scale.metersPerUnit, v.scale.evidence || null);
+                  if (!sc.ok) return sc.message;
+                  next = sc.value;
+                }
+                setRouteWs(next);
+                if (added) setRouteFloor(added.id);
+                markChanged(`floor:${added?.id ?? v.floorNumber}`);
+                setFloorModal(null);
+                return null;
               }
-              setRouteWs(next);
-              if (added) setRouteFloor(added.id);
-              markChanged(`floor:${added?.id ?? v.floorNumber}`);
-              setFloorModal(false);
+              // 수정·교체: 기존 기능으로 되는 건 축척(setFloorScale)뿐. 번호·이름 변경, 지도 교체, 평면도 저장은 기능이 없어 막음 (TODO(domain))
+              const cur = floorInitial(floorId)!;
+              if (mode === 'replace-svg') return '지도 SVG 교체는 아직 기존 기능이 없어 저장할 수 없어요. 개발자 확인이 필요해요.';
+              if (mode === 'replace-plan') return '원본 평면도는 아직 저장할 자리가 없어요. 개발자 확인이 필요해요.';
+              if (v.floorNumber !== cur.floorNumber || v.nameKo !== cur.nameKo || v.nameEn !== cur.nameEn || v.map)
+                return '층 번호·이름 변경과 지도 교체는 아직 기존 기능이 없어 저장할 수 없어요. 지금은 축척만 바꿀 수 있어요.';
+              const sc = setFloorScale(routeWs, floorId!, v.scale?.metersPerUnit ?? null, v.scale?.evidence || null);
+              if (!sc.ok) return sc.message;
+              setRouteWs(sc.value);
+              markChanged(`floor:${floorId}:scale`);
+              setFloorModal(null);
               return null;
             }
-            // 앱에서는 기존 addFloorWithMap + setFloorScale로 저장. 미리보기는 목록에만 추가
-            const id = `DJN-F${String(v.floorNumber).padStart(3, '0')}`;
-            if (floors.some((f) => f.id === id)) return `${v.floorNumber}층이 이미 있어요.`;
-            void v.map.bytes.text().then((svgText) => {
-              const f: PreviewFloor = {
-                id,
-                name: v.nameKo,
-                svgName: v.svgName,
-                sourceName: v.source?.name ?? '',
-                scaleText: v.scale ? `1단위 = ${v.scale.metersPerUnit}m` : '',
-                svgText,
-              };
-              setFloors((cur) => [...cur, f].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)));
+            // 지도 편집기 미리보기 층 목록: 화면 확인용이라 목록 값만 바꿈 (앱에서는 위 기능 확인 후 연결)
+            if (mode === 'add') {
+              if (!v.map) return '지도 SVG 파일을 고르세요.';
+              const id = `DJN-F${String(v.floorNumber).padStart(3, '0')}`;
+              if (floors.some((f) => f.id === id)) return `${v.floorNumber}층이 이미 있어요.`;
+              const svgName = v.svgName ?? '';
+              void v.map.bytes.text().then((svgText) => {
+                const f: PreviewFloor = { id, floorNumber: v.floorNumber, name: v.nameKo, nameEn: v.nameEn, svgName, sourceName: v.source?.name ?? '', scale: v.scale, svgText };
+                setFloors((cur) => [...cur, f].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)));
+              });
+              markChanged(`floor:${id}`);
+              setFloorModal(null);
+              return null;
+            }
+            const patch = (f: PreviewFloor, svgText?: string): PreviewFloor => ({
+              ...f,
+              ...(mode === 'edit' ? { floorNumber: v.floorNumber, name: v.nameKo, nameEn: v.nameEn, scale: v.scale } : {}),
+              ...(v.svgName ? { svgName: v.svgName } : {}),
+              ...(v.source ? { sourceName: v.source.name } : {}),
+              ...(svgText !== undefined ? { svgText } : {}),
             });
-            markChanged(`floor:${id}`);
-            setFloorModal(false);
+            if (v.map) {
+              void v.map.bytes.text().then((svgText) => {
+                const old = floorUrls.get(floorId!);
+                if (old) URL.revokeObjectURL(old);
+                floorUrls.delete(floorId!);
+                setFloors((cur) => cur.map((f) => (f.id === floorId ? patch(f, svgText) : f)));
+              });
+            } else setFloors((cur) => cur.map((f) => (f.id === floorId ? patch(f) : f)));
+            markChanged(`floor:${floorId}:${mode}`);
+            setFloorModal(null);
             return null;
           }}
         />

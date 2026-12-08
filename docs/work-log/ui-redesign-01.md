@@ -88,3 +88,5 @@ v1.1에 없는 값(시설 운영 시간·휴무·상태·사진·웹 노출, 교
 - 로고를 누르면 기본정보로 이동(`TopBar`/`AdminShell`에 선택 속성 `onHome`).
 - 길안내 편집의 `층 추가`도 딤 처리된 층 추가 창을 띄우고 기존 `addFloorWithMap`(+ `setFloorScale`)로 추가.
 - typecheck · lint · 단위 101 · E2E 8 · build 통과.
+- 층 메뉴의 `층 정보 수정` · `지도 SVG 교체` · `평면도 교체`도 층 추가와 같은 딤 + 모달(`FloorModal`의 `mode`)로 엶. 수정은 지금 값을 채우고, 교체는 해당 파일 칸만 보여 줌.
+  - 기존 기능으로 저장되는 건 축척(`setFloorScale`)뿐. 층 번호·이름 변경, 지도 SVG 교체, 평면도 저장은 도메인 기능이 없어 저장을 막고 안내함(TODO(domain), 보고서).
