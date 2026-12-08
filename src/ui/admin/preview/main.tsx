@@ -280,6 +280,7 @@ function Preview() {
   // 층 추가·수정·교체 창 (모두 같은 딤 + 모달)
   const [floorModal, setFloorModal] = useState<null | { mode: FloorModalMode; floorId: string | null }>(null);
   const [floorDelete, setFloorDelete] = useState<string | null>(null);
+  const [routeFloorDelete, setRouteFloorDelete] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   // 길안내 편집: 앱과 같은 시작 작업본(TEST 합성 역, 계약 패키지 mockStation)을 쓰고, 바꿀 때는 기존 도메인 명령만 부름
   const [routeOpen, setRouteOpen] = useState(false);
@@ -515,7 +516,7 @@ function Preview() {
           mapUrl={routeMapUrl}
           photoUrls={routePhotos}
           onAddFloor={() => setFloorModal({ mode: 'add', floorId: null })}
-          onFloorMenu={(id, action) => (action === 'delete' ? say('층 삭제는 기존 기능에 없어요. 개발자 확인이 필요해요 (TODO).') : setFloorModal({ mode: action, floorId: id }))}
+          onFloorMenu={(id, action) => (action === 'delete' ? setRouteFloorDelete(id) : setFloorModal({ mode: action, floorId: id }))}
           onNotice={say}
         />
       ) : menu === 'home' && mapView !== null && mapView !== 'list' ? (
@@ -683,6 +684,17 @@ function Preview() {
             markChanged(`floor:${floorId}:${mode}`);
             setFloorModal(null);
             return null;
+          }}
+        />
+      )}
+      {routeFloorDelete && (
+        <ConfirmDeleteModal
+          title={`${routeWs.draft.data.floors.find((f) => f.id === routeFloorDelete)?.name.ko ?? ''}과 이 층의 지점 ${routeWs.draft.data.nodes.filter((n) => n.floorId === routeFloorDelete).length}개를 삭제할까요?`}
+          onCancel={() => setRouteFloorDelete(null)}
+          onConfirm={() => {
+            setRouteFloorDelete(null);
+            // TODO(domain): 기존 도메인에 층 삭제 명령이 없어 데이터는 바꾸지 않음 (개발자 확인 필요)
+            say('층 삭제는 아직 기존 기능이 없어 저장하지 않았어요. 개발자 확인이 필요해요.');
           }}
         />
       )}
