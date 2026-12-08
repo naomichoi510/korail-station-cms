@@ -1,13 +1,24 @@
-.live-admin { overflow: auto; min-height: 100vh; height: auto; }
+.live-admin { overflow: auto; min-height: 100vh; height: auto; font-size: 16px; }
 .live-admin--route { min-height: 740px; height: 100vh; }
 .live-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 20px; }
-.live-nav button { padding: 9px 14px; min-height: 40px; border-radius: var(--radius-8); background: var(--neutral-0); }
-.live-nav button[aria-current] { color: var(--blue-600); outline: 1px solid currentColor; font-weight: 700; }
-.live-nav button:disabled { opacity: .55; cursor: not-allowed; }
-.live-admin .live-draft { margin: 10px 20px; color: var(--neutral-700); }
+/* 탭의 상태를 관리자 색 토큰으로 표시합니다. */
+.live-nav button {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-8);
+  background: var(--neutral-0);
+  color: var(--neutral-600);
+  font: 600 13px/1.4 var(--font-admin);
+}
+.live-nav button:hover:not(:disabled) { background: var(--neutral-50); color: var(--neutral-900); }
+.live-nav button[aria-current],
+.live-nav button[aria-current]:hover { background: var(--blue-50); border-color: var(--blue-100); color: var(--blue-600); }
+.live-nav button:disabled { background: var(--neutral-100); color: var(--neutral-600); cursor: not-allowed; }
+.live-admin .live-draft { margin: 10px 20px; color: var(--neutral-600); font-size: 13px; }
 .live-main { min-width: 0; padding: 0 20px 20px; }
 .live-admin--route .live-main { flex: 1; display: flex; min-height: 600px; }
-.live-admin .top-bar { flex-wrap: wrap; align-items: center; gap: 12px; height: auto; }
+.live-admin .top-bar { flex-wrap: wrap; align-items: center; gap: 12px; min-height: 76px; height: auto; }
 .live-admin .top-bar__actions { flex-wrap: wrap; }
 .live-records, .live-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
 .live-records > section, .live-columns > section, .live-form { min-width: 0; padding: 14px; border-radius: var(--radius-12); background: var(--neutral-0); align-content: start; }
@@ -16,3 +27,49 @@
 .live-fields input, .live-form select, .live-form input:not([type=checkbox]) { width: 100%; }
 .live-floor-picture { max-width: 100%; max-height: 260px; object-fit: contain; margin: 0 auto; }
 .live-admin .save-state { white-space: normal; }
+
+/* 호환 폼을 가져온 영역에만 공통 관리자 조작 스타일을 적용합니다. */
+.live-admin .live-controls button:not([class]) {
+  justify-self: start;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-8);
+  background: var(--blue-600);
+  color: var(--neutral-0);
+  font: 500 13px/1.4 var(--font-admin);
+}
+.live-admin .live-controls button:not([class]):hover:not(:disabled) { background: var(--blue-800); }
+.live-admin .live-controls button:not([class]):disabled {
+  background: var(--neutral-200);
+  color: var(--neutral-600);
+  cursor: not-allowed;
+}
+.live-admin .live-controls :is(.btn-secondary, .btn-danger, .file-btn) {
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-8);
+  font: 500 13px/1.4 var(--font-admin);
+}
+.live-admin .live-controls .btn-secondary { background: var(--neutral-0); color: var(--neutral-900); }
+.live-admin .live-controls .btn-danger { background: var(--neutral-0); color: var(--red-500); }
+.live-admin .live-controls .file-btn { background: var(--blue-600); color: var(--neutral-0); }
+.live-admin .live-controls :is(.btn-secondary, .btn-danger):disabled { background: var(--neutral-100); color: var(--neutral-600); cursor: not-allowed; }
+.live-admin .live-controls .file-btn:focus-within,
+.live-admin :is(.live-controls button, .live-nav button, .live-station-edit summary):focus-visible {
+  outline: 2px solid var(--blue-600);
+  outline-offset: 2px;
+}
+
+.live-admin .home-panel .station-select { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-width: 100%; }
+.live-station-edit summary { cursor: pointer; width: fit-content; padding: 5px 0; }
+.live-admin .home-panel .station-select:has(.live-station-edit[open]) { width: 100%; align-items: flex-start; }
+.live-station-edit[open] { flex: 0 1 min(100%, 480px); }
+.live-station-edit[open] form { margin-top: 6px; padding: 12px; background: var(--neutral-50); border-radius: var(--radius-12); }
+.live-station-edit input { width: 100%; min-width: 0; }
+.live-admin .home-section--facilities .table-empty { padding: 24px 12px; }
+.live-admin .home-section--facilities .table-empty__desc { color: var(--neutral-600); }
+.live-admin .notice { position: static; max-width: none; }
+.live-admin > .notice { margin: 0 20px 10px; }
+.live-admin .live-controls .notice { box-shadow: none; }

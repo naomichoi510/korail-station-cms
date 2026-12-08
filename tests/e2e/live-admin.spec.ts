@@ -60,6 +60,57 @@ async function zipDownload(page: Page, station: string) {
   return { zip, files, draft: JSON.parse(Buffer.from(files['station.json']!).toString()) as DraftEnvelope };
 }
 
+async function textContrast(locator: Locator) {
+  return locator.evaluate(element => {
+    const luminance = (value: string) => (
+      (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).reduce((sum, channel, index) => {
+        const normal = channel / 255;
+        const linear = normal <= 0.04045 ? normal / 12.92 : ((normal + 0.055) / 1.055) ** 2.4;
+        return sum + linear * [0.2126, 0.7152, 0.0722][index]!;
+      }, 0)
+    );
+    let background = 'rgb(255, 255, 255)';
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const color = getComputedStyle(node).backgroundColor;
+      if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent') {
+        background = color;
+        break;
+      }
+    }
+    const [a, b] = [luminance(getComputedStyle(element).color), luminance(background)].sort((x, y) => x - y);
+    return (b! + 0.05) / (a! + 0.05);
+  });
+}
+
+test('관리자 메뉴와 역 편집 글자가 배경에 묻히지 않고 키보드로 조작됩니다', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 768 });
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: '관리자 화면' });
+  await expect(nav.getByRole('button')).toHaveCount(6);
+  await expect(nav.getByRole('button', { name: '기본정보', exact: true })).toHaveAttribute('aria-current', 'page');
+  for (const button of await nav.getByRole('button').all()) {
+    await expect(button).toBeInViewport();
+    expect(await textContrast(button)).toBeGreaterThanOrEqual(4.5);
+  }
+  await expect(page.getByRole('button', { name: '기본정보로 가기' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const station = page.getByRole('button', { name: /^역 선택:/ });
+  const operatingEdit = page.locator('.home-section__head--indent').getByRole('button', { name: '수정', exact: true });
+  expect(await textContrast(station)).toBeGreaterThanOrEqual(4.5);
+  expect(await textContrast(operatingEdit)).toBeGreaterThanOrEqual(4.5);
+  await expect(page.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
+  const emptyFacility = page.getByText('아직 등록된 시설이 없어요', { exact: true });
+  await expect(emptyFacility).toBeInViewport();
+
+  const toggle = page.locator('.live-station-edit summary');
+  const form = page.getByRole('form', { name: '역 이름 수정' });
+  await expect(form).toBeHidden();
+  await toggle.focus();
+  await expect(toggle).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expect(form).toBeInViewport();
+  await expect(form.getByLabel('역 이름 한국어')).toHaveValue('대전역');
+});
+
 test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를 편집하고 ZIP과 새 탭에서 복원합니다', async ({ page, browser }) => {
   test.setTimeout(90000);
   await page.goto('/');
@@ -232,6 +283,7 @@ test('저장이 실패하면 완료를 표시하지 않고 같은 초안 수동 
   await expect(status).not.toContainText('저장됨');
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(status).toContainText('이 브라우저에 저장됨');
+  await page.getByText('역 이름 수정', { exact: true }).click();
   const name = page.getByRole('form', { name: '역 이름 수정' });
   await name.getByLabel('역 이름 한국어').fill('갱신된 합성역');
   await name.getByRole('button', { name: '역 이름 적용' }).click();

@@ -427,7 +427,7 @@ function NodeInspector(p: InspectorBase & { node: StationNode; onSelectEdge: (id
             <CommitInput aria-label="이름 영어" value={node.name.en} placeholder="e.g. 3F Concourse entrance" onCommit={(en) => setName({ en })} />
           </label>
         </section>
-        <section className="inspector__sec">
+        <section className="inspector__sec live-controls">
           <h3 className="t-title-15-bold">역할</h3>
           {NODE_TYPES.map(({ role, title }) => <label className="check" key={role}>
             <input type="checkbox" checked={node.roles.includes(role)} onChange={e => p.onApply(updateNode(ws, node.id, {
@@ -609,7 +609,7 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
               ) : (
                 <span className="is-muted t-body-13-regular">축척이 없어 계산 안 됨</span>
               )}
-              <form aria-label="구간 실측 거리" className="stack" onSubmit={(e) => {
+              <form aria-label="구간 실측 거리" className="stack live-controls" onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
                 const meters = String(fd.get('meters') ?? '');
@@ -633,7 +633,7 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
           </dl>
         ) : (
           <>
-            <section className="inspector__sec">
+            <section className="inspector__sec live-controls">
               {guideMissing(edge).length > 0 && <p>미입력 {guideMissing(edge).join(' · ')}</p>}
               <PhotoPanel edge={edge} photoUrl={photoUrl}
                 onPick={file => void pickPhoto(file)}

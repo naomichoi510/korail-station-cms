@@ -43,7 +43,7 @@ export function LiveFloors({ ws, floorId, onFloorChange, apply, assetUrls }: {
       svgName: data.assets.find(a => a.id === f.mapAssetId)?.path ?? '미등록',
       sourceName: '별도 보관', scaleText: f.metersPerUnit === null ? '미입력' : `1단위 = ${f.metersPerUnit} m`,
     }))} onOpen={(id) => { onFloorChange(id); setAdding(false); setProblem(''); }} onAdd={() => setAdding(true)} />
-    <div className="live-columns">
+    <div className="live-columns live-controls">
       <FloorPanel floors={[]} currentFloorId={floorId} currentFloor={floor ?? null} showAddForm={adding} onCloseAdd={() => setAdding(false)} canEdit
         onSelect={onFloorChange}
         onAddFloor={(order, ko, en, map) => {

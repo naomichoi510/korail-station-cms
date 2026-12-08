@@ -29,7 +29,9 @@ for (const kind of ['complete', 'incomplete'] as const satisfies readonly Fixtur
       const lockers = page.getByRole('form', { name: 'luggage-lockers', exact: true });
       await expect(lockers.getByRole('checkbox', { checked: true })).toHaveCount(3);
     } else if (!process.env.CMS_E2E_REGISTRATION_URL) {
-      await expect(secondQr.getByRole('status')).toContainText('위치 설명 한국어 · 위치 설명 영어');
+      const notice = secondQr.getByRole('status');
+      await expect(notice).toContainText('위치 설명 한국어 · 위치 설명 영어');
+      await expect(notice).toHaveCSS('position', 'static');
     }
 
     await tabs.getByRole('button', { name: '백업·클라우드' }).click();

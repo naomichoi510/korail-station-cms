@@ -76,8 +76,7 @@ export function LiveAdmin(p: Props) {
     <p className="live-draft" data-testid="live-draft">초안 · 운영 미승인{liveStation && ` · ${station.id} · 계약 ${ws.draft.schemaVersion} · ${ws.draft.revision}`}</p>
     {p.notice}
     <main className="live-main" key={station.id}>
-      {view === 'home' && <>
-        <HomeScreen stations={stations} stationId={liveStation ? station.id : ''} onStationChange={p.onSelect} onCreateStation={p.onCreate}
+      {view === 'home' && <HomeScreen stations={stations} stationId={liveStation ? station.id : ''} onStationChange={p.onSelect} onCreateStation={p.onCreate}
           onShortcut={to => { if (liveStation) setPanel(to === 'map' ? 'floors' : 'route'); }}
           operatingInfo={liveStation ? [
             { label: '운영시간 한국어', value: station.operatingHours?.ko ?? '' },
@@ -89,26 +88,28 @@ export function LiveAdmin(p: Props) {
           facilities={data.navigationEntries.filter(e => liveStation && e.categoryId === 'facilities' && e.target.kind === 'destinations').map(e => ({
             id: e.id, categoryId: e.categoryId, name: e.name.ko, floor: '—', hours: '—', closedDays: '—', status: null,
           }))}
-          onOpenFacility={() => setPanel('records')} />
-        {liveStation && <form className="live-form stack" aria-label="역 이름 수정" onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          apply(updateStation(ws, { name: { ko: String(f.get('nameKo') ?? ''), en: String(f.get('nameEn') ?? '') } }));
-        }}>
-          <BilingualFields name="name" label="역 이름" value={station.name} />
-          <button type="submit">역 이름 적용</button>
-        </form>}
-      </>}
+          onOpenFacility={() => setPanel('records')}
+          stationEditor={liveStation && <details className="live-station-edit">
+            <summary className="link-button">역 이름 수정</summary>
+            <form className="live-controls stack" aria-label="역 이름 수정" onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              apply(updateStation(ws, { name: { ko: String(f.get('nameKo') ?? ''), en: String(f.get('nameEn') ?? '') } }));
+            }}>
+              <BilingualFields name="name" label="역 이름" value={station.name} />
+              <button type="submit">역 이름 적용</button>
+            </form>
+          </details>} />}
       {view === 'floors' && <LiveFloors ws={ws} floorId={p.floorId} onFloorChange={p.onFloorChange} apply={apply} assetUrls={p.assetUrls} />}
       {view === 'route' && (p.floorId && p.mapUrl ? <RouteEditScreen ws={ws} onWorkspace={p.onWorkspace} floorId={p.floorId}
         mapUrl={p.mapUrl} photoUrls={p.assetUrls} onFloorChange={p.onFloorChange}
         onAddFloor={() => setPanel('floors')}
         onFloorMenu={(id) => { p.onFloorChange(id); setPanel('floors'); }}
         onNotice={p.onError} />
-        : <div className="stack live-form"><p>길안내 편집에 사용할 층과 평면도를 먼저 등록하세요.</p>
+        : <div className="stack live-form live-controls"><p>길안내 편집에 사용할 층과 평면도를 먼저 등록하세요.</p>
           <button type="button" onClick={() => setPanel('floors')}>층·지도 열기</button></div>)}
       {view === 'records' && <LiveRecords ws={ws} apply={apply} />}
-      {view === 'backup' && <div className="live-columns">
+      {view === 'backup' && <div className="live-columns live-controls">
         {p.exchange}
         <RecordReviews key={station.id} ws={ws} apply={apply} />
         <section className="stack" aria-label="초안 구조 검사">

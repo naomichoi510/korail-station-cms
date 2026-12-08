@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LinkButton } from '../components/Button';
 import { FilterChip, StatusBadge } from '../components/Controls';
 import { StationDropdown } from '../components/Dropdown';
@@ -23,6 +23,7 @@ export interface FacilityStatusRow {
 export interface HomeScreenProps {
   stations: { id: string; name: string }[];
   stationId: string;
+  stationEditor?: ReactNode;
   onStationChange: (id: string) => void;
   /** 역 추가 — 기존 createStation 규칙(역 ID 영문 대문자). 실패하면 안내 문구 */
   onCreateStation: (id: string, nameKo: string, nameEn: string) => string | null;
@@ -98,6 +99,7 @@ export function HomeScreen(p: HomeScreenProps) {
               }}
             />
           )}
+          {p.stationEditor}
         </div>
         <ModuleBar>
           <Module icon={<IconLayers22 />} title="지도 편집" description="층별 평면도와 시설 위치 편집" onClick={() => p.onShortcut('map')} />

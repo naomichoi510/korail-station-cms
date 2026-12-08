@@ -123,7 +123,7 @@ function MenuForm({ ws, apply, entry }: RecordProps & { entry?: NavigationEntry 
 export function LiveRecords({ ws, apply }: RecordProps) {
   const data = ws.draft.data;
   const props = { ws, apply };
-  return <div className="live-records">
+  return <div className="live-records live-controls">
     <section aria-label="QR 관리"><h2>QR</h2><p>같은 출발 지점에 서로 다른 QR ID를 등록할 수 있습니다. 게시하려면 각 QR의 한·영 이름과 위치 설명을 모두 입력하세요.</p>
       <QrForm {...props} />{data.qrLocations.map(q => <QrForm key={q.id} qr={q} {...props} />)}
     </section>
