@@ -30,9 +30,8 @@ interface CategoryListProps {
 /**
  * 사이드바 하위 목록(출입구 · 교통수단 · 편의시설 분류 공통).
  * - 끌어서 순서 변경 (손잡이 ⋮⋮ 또는 항목 전체)
- * - 오른쪽 클릭 → 이름 변경 · 삭제 메뉴 (Figma `Menu Item`)
+ * - 더보기 또는 오른쪽 클릭 → 이름 변경 · 삭제 메뉴
  * - 더블클릭 → 이름 바로 고치기
- * TODO(contract): v1.1에 Category 쓰기 명령·출입구 데이터가 없어 지금은 화면에서만 바뀝니다(저장 안 됨).
  */
 export function CategoryList(p: CategoryListProps) {
   const [dragId, setDragId] = useState<string | null>(null);
@@ -41,14 +40,21 @@ export function CategoryList(p: CategoryListProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const menuRef = useRef<HTMLUListElement>(null);
+  const menuTrigger = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!menu) return;
+    menuRef.current?.querySelector('button')?.focus();
     const close = (e: Event) => {
       if (e instanceof MouseEvent && menuRef.current?.contains(e.target as Node)) return;
       setMenu(null);
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenu(null);
+        menuTrigger.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', close);
     window.addEventListener('keydown', onKey);
     window.addEventListener('scroll', close, true);
@@ -59,10 +65,10 @@ export function CategoryList(p: CategoryListProps) {
     };
   }, [menu]);
 
-  const drop = () => {
-    if (dragId && dropAt && dragId !== dropAt.id) {
+  const drop = (targetId: string, after: boolean) => {
+    if (dragId && dragId !== targetId) {
       const ids = p.items.map((i) => i.id).filter((id) => id !== dragId);
-      const at = ids.indexOf(dropAt.id) + (dropAt.after ? 1 : 0);
+      const at = ids.indexOf(targetId) + (after ? 1 : 0);
       ids.splice(at, 0, dragId);
       p.onReorder(ids);
     }
@@ -70,6 +76,10 @@ export function CategoryList(p: CategoryListProps) {
     setDropAt(null);
   };
   const target = deleting ? p.items.find((i) => i.id === deleting) : null;
+  function openMenu(id: string, trigger: HTMLElement, x: number, y: number) {
+    menuTrigger.current = trigger;
+    setMenu({ id, x, y });
+  }
 
   return (
     <>
@@ -105,12 +115,14 @@ export function CategoryList(p: CategoryListProps) {
               }}
               onDrop={(e) => {
                 e.preventDefault();
-                drop();
+                const rect = e.currentTarget.getBoundingClientRect();
+                drop(c.id, e.clientY > rect.top + rect.height / 2);
               }}
               onDragEnd={() => (setDragId(null), setDropAt(null))}
               onContextMenu={(e) => {
                 e.preventDefault();
-                setMenu({ id: c.id, x: e.clientX, y: e.clientY });
+                const trigger = e.currentTarget.querySelector<HTMLButtonElement>('button');
+                if (trigger) openMenu(c.id, trigger, e.clientX, e.clientY);
               }}
             >
               <button
@@ -126,6 +138,11 @@ export function CategoryList(p: CategoryListProps) {
                 <span className="category-item__name">{c.name}</span>
                 <span className="category-item__count t-label-12-medium">{c.count}</span>
               </button>
+              <button type="button" className="category-list__more t-body-13-medium" aria-label={`${c.name} 더보기`}
+                aria-haspopup="menu" aria-expanded={menu?.id === c.id} onClick={e => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  openMenu(c.id, e.currentTarget, rect.right, rect.top);
+                }}>⋯</button>
             </li>
           ),
         )}

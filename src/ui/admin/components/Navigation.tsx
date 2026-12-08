@@ -118,28 +118,47 @@ export function MenuItem({ title, description, danger = false, onClick }: { titl
   );
 }
 
-/** 사이드바 `+ 추가` 아래로 뜨는 메뉴 (바깥 클릭·Esc로 닫힘) */
+/** 사이드바 `+ 추가` 오른쪽에 표시하는 교통수단 유형 메뉴 */
 export function CategoryAddMenu({ label, open, onOpenChange, children }: { label: string; open: boolean; onOpenChange: (v: boolean) => void; children: ReactNode }) {
   const ref = useRef<HTMLLIElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
+  const [position, setPosition] = useState({ left: 0, top: 0 });
   useEffect(() => {
     if (!open) return;
+    menu.current?.querySelector('button')?.focus();
     const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onOpenChange(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onOpenChange(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onOpenChange(false);
+        trigger.current?.focus();
+      }
+    };
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && !menu.current?.contains(e.target)) onOpenChange(false);
+    };
     document.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [open, onOpenChange]);
   return (
     <li className="category-add-wrap" ref={ref}>
-      <button type="button" className="category-add t-label-12-medium" aria-haspopup="menu" aria-expanded={open} onClick={() => onOpenChange(!open)}>
+      <button ref={trigger} type="button" className="category-add t-label-12-medium" aria-haspopup="menu" aria-expanded={open}
+        onClick={e => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setPosition({ left: Math.max(8, Math.min(rect.right + 8, window.innerWidth - 256)), top: Math.max(8, Math.min(rect.top, window.innerHeight - 224)) });
+          onOpenChange(!open);
+        }}>
         <IconPlus14 />
         {label}
       </button>
       {open && (
-        <ul className="menu" role="menu" aria-label="어떤 교통수단인가요?">
+        <ul ref={menu} className="menu menu--category-type" style={position} role="menu" aria-label="어떤 교통수단인가요?">
           {/* 명세의 메뉴 제목 "어떤 교통수단인가요?"는 Figma 화면(558:7539)에 없어 화면에는 표시하지 않고 접근성 이름으로만 둡니다. */}
           {children}
         </ul>
@@ -149,13 +168,15 @@ export function CategoryAddMenu({ label, open, onOpenChange, children }: { label
 }
 
 /** 새 분류 이름 입력 (텍스트 전체 선택, Enter 확정, Esc 취소) */
-export function CategoryNameInput({ initial, onSubmit, onCancel, count = 0, label = '새 분류 이름' }: { initial: string; onSubmit: (name: string) => void; onCancel: () => void; count?: number; label?: string }) {
+export function CategoryNameInput({ initial, onSubmit, onCancel, count = 0, label = '새 분류 이름', submitOnBlur = true }: {
+  initial: string; onSubmit: (name: string) => boolean | void; onCancel: () => void; count?: number; label?: string; submitOnBlur?: boolean;
+}) {
   const [v, setV] = useState(initial);
   const done = useRef(false);
-  const finish = (fn: () => void) => {
+  const finish = (fn: () => void | boolean) => {
     if (done.current) return;
     done.current = true;
-    fn();
+    if (fn() === false) done.current = false;
   };
   return (
     <li>
@@ -172,7 +193,7 @@ export function CategoryNameInput({ initial, onSubmit, onCancel, count = 0, labe
             if (e.key === 'Enter' && v.trim()) finish(() => onSubmit(v.trim()));
             if (e.key === 'Escape') finish(onCancel);
           }}
-          onBlur={() => finish(() => (v.trim() ? onSubmit(v.trim()) : onCancel()))}
+          onBlur={() => finish(() => (submitOnBlur && v.trim() ? onSubmit(v.trim()) : onCancel()))}
         />
         <span className="category-item__count t-label-12-medium">{count}</span>
       </div>

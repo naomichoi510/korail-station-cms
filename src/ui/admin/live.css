@@ -33,6 +33,10 @@
 .live-menu-table small { display: block; color: var(--neutral-600); font-weight: 400; }
 .live-menu-panel .pagination { flex-wrap: wrap; }
 .live-menu-panel .table-empty { padding: 40px 12px; }
+.live-menu-detail .live-menu-table { flex: none; overflow: visible; }
+.live-menu-detail .live-menu-table td:first-child { width: 42px; }
+.live-menu-detail > details > summary { cursor: pointer; }
+.live-menu-detail .live-menu-toolbar { margin-bottom: 0; }
 
 .live-admin .floor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(246px, 100%), 1fr)); align-items: stretch; }
 .live-admin .floor-card, .live-admin .add-floor-card { width: auto; min-width: 0; }

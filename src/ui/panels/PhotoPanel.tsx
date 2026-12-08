@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { DirectedEdge, LocalizedText } from '../../contract';
 import { LocalizedInput } from './LocalizedInput';
 
 export function PhotoPanel(props: {
   edge: DirectedEdge;
   photoUrl: string | null;
-  onPick: (file: File) => void;
+  onPick?: (file: File) => void;
+  picker?: ReactNode;
   onRemove: () => void;
   onAlt: (alt: LocalizedText) => void;
   onArrow: (arrow: { x: number; y: number; rotation: number } | null) => void;
@@ -64,18 +65,18 @@ export function PhotoPanel(props: {
         <p className="badge badge-warn">사진 없음 · 미완성 시안</p>
       )}
       <div className="row">
-        <label className="file-btn">
+        {props.picker ?? <label className="file-btn">
           {photo ? '사진 교체' : '사진 선택'}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) onPick(f);
+              if (f) onPick?.(f);
               e.target.value = '';
             }}
           />
-        </label>
+        </label>}
         {photo && (
           <button type="button" className="btn-danger" onClick={onRemove}>
             사진 빼기

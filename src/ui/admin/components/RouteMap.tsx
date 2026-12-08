@@ -308,7 +308,10 @@ export function RouteMap(p: RouteMapProps) {
               <path d="M3 7h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
           </button>
-          <span className="zoom-control__value">{vp ? `${Math.round(vp.scale * 100)}%` : ''}</span>
+          <button type="button" className="zoom-control__value" aria-label="100% 배율로 보기" disabled={!vp}
+            onClick={() => { if (vp) zoom(1 / vp.scale); }}>
+            {vp ? `${Math.round(vp.scale * 100)}%` : ''}
+          </button>
           <button type="button" aria-label="확대" onClick={() => zoom(ZOOM_STEP)}>
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
               <path d="M3 7h8M7 3v8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />

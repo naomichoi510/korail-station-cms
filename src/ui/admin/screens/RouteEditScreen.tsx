@@ -13,6 +13,7 @@ import { Button } from '../components/Button';
 import { ConfirmDeleteModal } from '../components/ConfirmDelete';
 import { Input } from '../components/Controls';
 import { FloorRows } from '../components/FloorRows';
+import { PhotoUploadModal } from '../components/Photo';
 import { RouteMap, type RouteMode } from '../components/RouteMap';
 import { edgeDone, formatMeters, nodeDone, nodePhotoCount, NODE_TYPES, rolesForType, type NodeType } from '../data/routeView';
 import { IconChevronDown14, IconChevronRight14, IconImage16 } from '../icons';
@@ -79,6 +80,25 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
   const [twoWay, setTwoWay] = useState(false);
   const [focus, setFocus] = useState<{ point: Point; key: number } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'node' | 'edge'; id: string } | null>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!typeMenu) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setTypeMenu(false);
+      setMode('select');
+    };
+    const onOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !toolbar.current?.contains(event.target)) setTypeMenu(false);
+    };
+    window.addEventListener('keydown', onEscape);
+    window.addEventListener('pointerdown', onOutside);
+    return () => {
+      window.removeEventListener('keydown', onEscape);
+      window.removeEventListener('pointerdown', onOutside);
+    };
+  }, [typeMenu]);
 
   const run = <T,>(r: CommandResult<T>, then?: (v: T) => void) => {
     if (!r.ok) {
@@ -95,14 +115,28 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
     setEdgeId(null);
     if (id) setTab('nodes');
     const n = id ? nodeById.get(id) : undefined;
-    if (pan && n) setFocus({ point: n.point, key: Date.now() });
+    if (pan && n) {
+      if (n.floorId !== floor.id) {
+        setPending(null);
+        p.onFloorChange(n.floorId);
+      }
+      setFocus({ point: n.point, key: Date.now() });
+    }
   };
   const selectEdge = (id: string | null, pan = false) => {
     setEdgeId(id);
     setNodeId(null);
     if (id) setTab('edges');
     const e = id ? data.edges.find((x) => x.id === id) : undefined;
-    if (pan && e && e.geometry.length) setFocus({ point: e.geometry[Math.floor(e.geometry.length / 2)]!, key: Date.now() });
+    if (pan && e) {
+      const start = nodeById.get(e.fromNodeId);
+      if (start && start.floorId !== floor.id) {
+        setPending(null);
+        p.onFloorChange(start.floorId);
+      }
+      const point = e.geometry[Math.floor(e.geometry.length / 2)] ?? start?.point;
+      if (point) setFocus({ point, key: Date.now() });
+    }
   };
 
   const changeFloor = (id: string) => {
@@ -224,7 +258,7 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
         </div>
       </aside>
 
-      <div className="route-toolbar-wrap">
+      <div className="route-toolbar-wrap" ref={toolbar}>
         <div className="route-toolbar" role="toolbar" aria-label="지도 도구">
           <ToolbarButton active={mode === 'select'} label="선택" icon={<IconCursor />} onClick={() => setModeTo('select')} />
           <ToolbarButton
@@ -520,6 +554,12 @@ function PathRow({ edge, url, onClick }: { edge: DirectedEdge; url: string | nul
 function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (id: string) => void; onNotice: (t: string) => void }) {
   const { edge, ws } = p;
   const [tab, setTab] = useState<'basic' | 'guide'>('basic');
+  const [photoDialog, setPhotoDialog] = useState(false);
+  const photoTrigger = useRef<HTMLButtonElement>(null);
+  function closePhoto() {
+    setPhotoDialog(false);
+    photoTrigger.current?.focus();
+  }
   const photoUrl = edge.guide.photo ? (p.photoUrls.get(edge.guide.photo.assetId) ?? null) : null;
   const mids = Math.max(0, edge.geometry.length - 2);
   const setInstruction = (patch: Partial<LocalizedText>) => p.onApply(updateEdgeGuideText(ws, edge.id, { instruction: { ...edge.guide.instruction, ...patch } }));
@@ -527,8 +567,8 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
   const pickPhoto = async (file: File) => {
     // 기존 앱과 같은 순서: inspectRasterFile로 검사 → attachEdgePhoto
     const r = await inspectRasterFile(file, browserDecode);
-    if (!r.ok) return p.onNotice(`${file.name}: ${r.problems.join(' ')}`);
-    p.onRun(
+    if (!r.ok) return `${file.name}: ${r.problems.join(' ')}`;
+    const attached = p.onRun(
       attachEdgePhoto(ws, edge.id, {
         bytes: new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: r.mimeType }),
         mimeType: r.mimeType,
@@ -543,6 +583,8 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
         if (v.arrowRemoved) p.onNotice('사진을 바꿔서 화살표를 지웠어요. 새 사진에 다시 넣어 주세요.');
       },
     );
+    if (!attached) return '구간에 사진을 적용하지 못했습니다.';
+    closePhoto();
   };
 
   const addMidpoint = () => {
@@ -660,7 +702,9 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
             <section className="inspector__sec live-controls">
               {guideMissing(edge).length > 0 && <p>미입력 {guideMissing(edge).join(' · ')}</p>}
               <PhotoPanel edge={edge} photoUrl={photoUrl}
-                onPick={file => void pickPhoto(file)}
+                picker={<button ref={photoTrigger} type="button" className="btn-secondary" onClick={() => setPhotoDialog(true)}>
+                  {edge.guide.photo ? '사진 교체' : '사진 업로드'}
+                </button>}
                 onRemove={() => p.onApply(detachEdgePhoto(ws, edge.id))}
                 onAlt={alt => p.onApply(setEdgePhotoAlt(ws, edge.id, alt))}
                 onArrow={arrow => p.onApply(setEdgeArrow(ws, edge.id, arrow))} />
@@ -681,6 +725,7 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
                   }))} />
               </div>
             </section>
+            {photoDialog && <PhotoUploadModal guide title="안내 사진" subtitle={edge.id} onApply={pickPhoto} onCancel={closePhoto} />}
           </>
         )}
       </div>

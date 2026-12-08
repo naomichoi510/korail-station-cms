@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from 'react';
-import { updateStation } from '../../domain/editor/commands';
+import { deleteNavigationEntry, renameNavigationEntry, reorderNavigationEntries, updateStation } from '../../domain/editor/commands';
 import type { CommandResult, StationWorkspace } from '../../domain/editor/state';
 import { draftProblems } from '../../exchange/stationZip';
 import { asciiCompare } from '../../lib/ascii';
 import type { SaveStatus } from '../workspace/usePersistence';
-import { CategoryItem, NavItem, PageTitle, SubNav, TopBar } from './components/Navigation';
+import { NavItem, PageTitle, SubNav, TopBar } from './components/Navigation';
+import { CategoryNavigation } from './components/CategoryNavigation';
 import { Button } from './components/Button';
 import { RecordReviews } from './RecordReviews';
 import { confirmFloorDeletion, LiveFloorDialog, LiveFloors, type FloorAction, type FloorDialog } from './LiveFloors';
 import { LiveMap } from './LiveMap';
-import { LiveMenuList, stationMenuGroups, stationMenus, type StationMenuGroup } from './LiveMenuList';
+import { createSidebarMenu, LiveMenuList, stationMenuGroups, stationMenus, type StationMenuGroup } from './LiveMenuList';
 import { BilingualFields, LiveLinkedRecords, LiveQrRecords } from './LiveRecords';
 import { HomeScreen } from './screens/HomeScreen';
 import { RouteEditScreen } from './screens/RouteEditScreen';
@@ -53,6 +54,7 @@ interface Props {
 
 export function LiveAdmin(p: Props) {
   const [panel, setPanel] = useState<Panel>('home');
+  const [openMenus, setOpenMenus] = useState<ReadonlySet<StationMenuGroup>>(new Set());
   const [menuSelection, setMenuSelection] = useState<string | null>(null);
   const [floorDialog, setFloorDialog] = useState<FloorDialog | null>(null);
   const { ws } = p;
@@ -79,6 +81,20 @@ export function LiveAdmin(p: Props) {
     setMenuSelection(null);
     setPanel(to);
   }
+  function toggleGroup(id: StationMenuGroup) {
+    setOpenMenus(current => {
+      const next = new Set(current);
+      if (view === id && next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    if (view !== id) navigate(id);
+  }
+  function selectMenu(groupId: StationMenuGroup, id: string) {
+    setOpenMenus(current => current.has(groupId) ? current : new Set([...current, groupId]));
+    setPanel(groupId);
+    setMenuSelection(id);
+  }
   function openFloor(id: string) {
     p.onFloorChange(id);
     navigate('map');
@@ -97,13 +113,26 @@ export function LiveAdmin(p: Props) {
     <div className={canvas ? 'live-body live-body--canvas' : 'adm-body live-body'}>
       {!canvas && <SubNav label="관리자 화면">
         <NavItem icon={<IconInfo />} label="기본정보" active={view === 'home'} onClick={() => navigate('home')} />
-        {stationMenuGroups.map(({ id, label, Icon }) => <div className="live-menu-group" key={id}>
-          <NavItem icon={<Icon />} label={label} active={view === id} onClick={() => navigate(id)} disabled={!liveStation} />
-          {view === id && entries.length > 0 && <ul className="category-list">
-            {entries.map(entry => <CategoryItem key={entry.id} name={entry.name.ko || entry.id}
-              count={entry.target.kind === 'destinations' ? entry.target.destinationIds.length : 0}
-              reorderable={false} selected={entry.id === menuSelection} onClick={() => setMenuSelection(entry.id)} />)}
-          </ul>}
+        {stationMenuGroups.map(({ id, label, Icon, categoryId }) => <div className="live-menu-group" key={id}>
+          <NavItem icon={<Icon />} label={label} active={view === id} expandable open={liveStation && openMenus.has(id)}
+            onClick={() => toggleGroup(id)} disabled={!liveStation} />
+          {liveStation && openMenus.has(id) && <CategoryNavigation key={station.id} group={id}
+            items={stationMenus(data, id).map(entry => ({
+              id: entry.id, name: entry.name.ko || entry.id, count: entry.target.kind === 'destinations' ? entry.target.destinationIds.length : 0,
+            }))}
+            selectedId={view === id ? menuSelection : null}
+            onSelect={itemId => selectMenu(id, itemId)}
+            onCreate={(name, type) => {
+              const created = createSidebarMenu(ws, id, name, type);
+              if (!apply(created.result) || !created.id) return false;
+              selectMenu(id, created.id);
+              return true;
+            }}
+            onRename={(itemId, name) => apply(renameNavigationEntry(ws, itemId, name))}
+            onDelete={itemId => {
+              if (apply(deleteNavigationEntry(ws, itemId)) && itemId === menuSelection) setMenuSelection(null);
+            }}
+            onReorder={ids => apply(reorderNavigationEntries(ws, categoryId, ids))} />}
         </div>)}
         <hr className="live-nav-divider" />
         <NavItem icon={<IconFlag />} label="QR 관리" active={view === 'qr'} onClick={() => navigate('qr')} disabled={!liveStation} />
@@ -135,7 +164,7 @@ export function LiveAdmin(p: Props) {
             return [{ id: entry.id, categoryId: entry.categoryId, name: entry.name.ko, floor: [...floors].join(', ') || '—',
               hours: '—', closedDays: '—', status: null }];
           })}
-          onOpenFacility={(_, id) => { setMenuSelection(id); setPanel('facilities'); }}
+          onOpenFacility={(_, id) => selectMenu('facilities', id)}
           stationEditor={liveStation && <details className="live-station-edit">
             <summary className="link-button">역 이름 수정</summary>
             <form className="live-controls stack" aria-label="역 이름 수정" onSubmit={(e) => {
@@ -148,7 +177,7 @@ export function LiveAdmin(p: Props) {
             </form>
           </details>} />}
       {group && <LiveMenuList key={`${group.id}:${menuSelection ?? ''}`} group={group.id} entries={entries} ws={ws}
-        selectedId={menuSelection} apply={apply} />}
+        selectedId={menuSelection} apply={apply} assetUrls={p.assetUrls} onClearSelection={() => setMenuSelection(null)} />}
       {view === 'floors' && <LiveFloors ws={ws} onOpen={openFloor} onManage={manageFloor} onAdd={addFloor} assetUrls={p.assetUrls} />}
       {view === 'map' && !floor && <LiveFloors ws={ws} onOpen={openFloor} onManage={manageFloor} onAdd={addFloor} assetUrls={p.assetUrls} />}
       {view === 'map' && floor && <LiveMap floor={floor} floors={data.floors} mapUrl={p.mapUrl} onSelect={p.onFloorChange}

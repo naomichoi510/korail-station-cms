@@ -195,6 +195,9 @@
 /* ---------- Scrim + Photo Upload Modal ---------- */
 .scrim { position: fixed; inset: 0; z-index: 40; background: var(--x-scrim); display: grid; place-items: center; }
 .modal { width: 560px; padding: 24px; display: flex; flex-direction: column; gap: 20px; border-radius: 16px; background: var(--neutral-0); box-shadow: var(--shadow-modal); }
+.photo-modal-host { border: 0; padding: 0; border-radius: 16px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); color: var(--neutral-900); }
+.photo-modal-host .modal { max-width: 100%; }
+.photo-modal-host::backdrop { background: var(--x-scrim); }
 .modal__header { display: flex; align-items: flex-start; gap: 8px; }
 .modal__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .modal__title { color: var(--neutral-900); margin: 0; }
@@ -217,6 +220,7 @@
 .menu-item__desc { color: var(--neutral-400); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-item--danger .menu-item__title { color: var(--red-500); }
 .category-add-wrap { position: relative; }
+.menu--category-type { position: fixed; margin: 0; max-width: calc(100vw - 16px); }
 
 /* 분류 이름 입력 상태 (Sub Nav Menu=Transport (Adding)) */
 .category-item--adding { background: var(--blue-50); }
@@ -251,7 +255,13 @@
 .exit-section--editable .photo-chip { width: 170px; }
 
 /* 사이드바 목록: 끌어서 순서 변경 · 오른쪽 클릭 메뉴 */
-.category-list__item { position: relative; }
+.category-list__item { position: relative; display: flex; align-items: center; }
+.category-list__item > .category-item { flex: 1; min-width: 0; }
+.category-list__more { flex: none; width: 28px; min-height: 28px; border-radius: var(--radius-8); color: var(--neutral-600); opacity: 0; }
+.category-list__item:hover .category-list__more, .category-list__item:focus-within .category-list__more,
+.category-list__more[aria-expanded="true"] { opacity: 1; }
+.category-list__more:hover { background: var(--blue-50); color: var(--blue-600); }
+@media (hover: none) { .category-list__more { opacity: 1; } }
 .category-list__item--dragging { opacity: 0.4; }
 .category-list__item--drop-before::before, .category-list__item--drop-after::after { content: ''; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 1px; background: var(--blue-500); }
 .category-list__item--drop-before::before { top: -2px; }

@@ -63,34 +63,41 @@ export function checkPhotoFile(f: { type: string; size: number }): string | null
 }
 
 /** Figma `Photo Upload Modal` — 제목·부제·드롭존·안내 3줄·취소/적용 */
-export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, onApply }: { title?: string; subtitle: string; onCancel: () => void; onApply: (file: File) => void }) {
+export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, onApply, guide = false }: {
+  title?: string; subtitle: string; onCancel: () => void; onApply: (file: File) => void | string | Promise<void | string>; guide?: boolean;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
 
   const pick = (f: File | undefined) => {
-    if (!f) return;
-    const problem = checkPhotoFile(f);
+    if (!f || busy) return;
+    // 구간 사진은 적용할 때 기존 파일 검사로 바이트와 브라우저 디코딩까지 확인합니다.
+    const problem = guide ? null : checkPhotoFile(f);
     setError(problem);
     setFile(problem ? null : f);
   };
 
   return (
-    <Scrim onClose={onCancel}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="photo-modal-title">
+    <dialog ref={dialogRef} className="photo-modal-host" aria-labelledby="photo-modal-title"
+      onCancel={e => { e.preventDefault(); if (!busy) onCancel(); }}
+      onClick={e => { if (!busy && e.target === e.currentTarget) onCancel(); }}>
+      <div className="modal">
         <div className="modal__header">
           <div className="modal__titles">
             <h2 id="photo-modal-title" className="modal__title t-heading-18-bold">{title}</h2>
             <p className="modal__subtitle t-label-12-regular">{subtitle}</p>
           </div>
-          <button type="button" className="modal__close" aria-label="닫기" onClick={onCancel}>
+          <button type="button" className="modal__close" aria-label="닫기" disabled={busy} onClick={onCancel}>
             <IconX16 />
           </button>
         </div>
@@ -112,16 +119,17 @@ export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, 
           </div>
           <p className="t-title-15-bold">사진을 여기로 끌어 놓으세요</p>
           <p className="dropzone__or t-label-12-regular">또는</p>
-          <Button variant="secondary" size="m" onClick={() => inputRef.current?.click()}>
+          <Button variant="secondary" size="m" disabled={busy} onClick={() => inputRef.current?.click()}>
             파일 선택
           </Button>
-          <input ref={inputRef} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden onChange={(e) => pick(e.target.files?.[0])} />
+          <input ref={inputRef} type="file" accept={guide ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp' : '.jpg,.jpeg,.png,image/jpeg,image/png'}
+            hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
           {file && <p className="dropzone__file t-label-12-medium">{file.name}</p>}
         </div>
         <div className="modal__guide t-label-12-regular">
           <p>· 권장 비율 4:3 · 1200×900px 이상</p>
-          <p>· JPG · PNG, 5MB 이하</p>
-          <p>· 이 사진이 웹 시설 안내 카드에 보여요</p>
+          <p>{guide ? '· JPG · PNG · WebP, 10MB 이하' : '· JPG · PNG, 5MB 이하'}</p>
+          <p>{guide ? '· 이 방향 구간의 안내에 쓰이는 사진이에요' : '· 이 사진이 웹 시설 안내 카드에 보여요'}</p>
           {error && (
             <p className="modal__error" role="alert">
               {error}
@@ -129,14 +137,21 @@ export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, 
           )}
         </div>
         <div className="modal__footer">
-          <Button variant="secondary" size="m" onClick={onCancel}>
+          <Button variant="secondary" size="m" disabled={busy} onClick={onCancel}>
             취소
           </Button>
-          <Button variant="primary" size="m" disabled={!file} onClick={() => file && onApply(file)}>
+          <Button variant="primary" size="m" disabled={!file || busy} onClick={() => {
+            if (!file) return;
+            setBusy(true);
+            setError(null);
+            Promise.resolve().then(() => onApply(file)).then(problem => {
+              if (problem) setError(problem);
+            }).catch(() => setError('사진을 처리하지 못했습니다. 다시 시도해 주세요.')).finally(() => setBusy(false));
+          }}>
             적용
           </Button>
         </div>
       </div>
-    </Scrim>
+    </dialog>
   );
 }
