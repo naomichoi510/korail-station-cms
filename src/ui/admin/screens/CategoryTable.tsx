@@ -47,7 +47,11 @@ export function CategoryTable(p: CategoryTableProps) {
   const { rows, columns, changed } = p;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'visible' | 'hidden'>('all');
-  const [page, setPage] = useState(1);
+  // 다른 화면에서 행을 눌러 들어오면 그 행이 있는 페이지부터 보여 줌
+  const [page, setPage] = useState(() => {
+    const i = p.highlightRowId ? rows.findIndex((r) => r.id === p.highlightRowId) : -1;
+    return i >= 0 ? Math.floor(i / PAGE_SIZE) + 1 : 1;
+  });
   const [editing, setEditing] = useState<{ rowId: string; key: string } | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [photoRowId, setPhotoRowId] = useState<string | null>(null);

@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from 'react';
+import { LinkButton } from '../components/Button';
+import { FilterChip, StatusBadge } from '../components/Controls';
+import { SimpleDropdown } from '../components/Dropdown';
+import { InfoCard, Module, ModuleBar } from '../components/Module';
+import { Pagination, TableCell, TableCellField, TableEmpty, TableRow } from '../components/Table';
+import { ITEM_STATUS_LABEL, type ItemStatus } from '../data/itemRow';
+import { IconChevronRight14, IconChevronRight16, IconEye22, IconLayers22, IconRoute22, IconStar, IconStationChevron } from '../icons';
+
+export type HomeShortcut = 'map' | 'route' | 'preview';
+
+/** 시설 운영 정보 표 한 줄 (편의시설 분류의 행을 읽기 전용으로) */
+export interface FacilityStatusRow {
+  id: string;
+  categoryId: string;
+  name: string;
+  floor: string;
+  hours: string;
+  closedDays: string;
+  status: ItemStatus | null;
+}
+
+export interface HomeScreenProps {
+  stations: { id: string; name: string }[];
+  stationId: string;
+  onStationChange: (id: string) => void;
+  onShortcut: (to: HomeShortcut) => void;
+  /** 역 운영 정보 타일 3개: 운영시간 · 맞이방 개방 · 매표 창구 */
+  operatingInfo: { label: string; value: string }[];
+  onEditOperatingInfo?: () => void;
+  facilities: FacilityStatusRow[];
+  /** 행 클릭 → 그 시설이 있는 편의시설 분류 화면(행 강조) */
+  onOpenFacility: (categoryId: string, rowId: string) => void;
+}
+
+/** Figma 558:7033 표 칸 폭 (Table=Store) */
+const COLS = { name: 190, floor: 120, hours: 190, closed: 130, status: 120 } as const;
+// Figma 예시는 한 페이지 5줄(1·2·3 페이지)
+const PAGE_SIZE = 5;
+
+/** 기본정보 (Figma 558:7030) — 역 선택, 바로가기 3개, 역 운영 정보, 시설 운영 정보. 직접 수정하는 칸 없음 */
+export function HomeScreen(p: HomeScreenProps) {
+  const [stationOpen, setStationOpen] = useState(false);
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const stationRef = useRef<HTMLDivElement>(null);
+  const station = p.stations.find((s) => s.id === p.stationId);
+
+  useEffect(() => {
+    if (!stationOpen) return;
+    const onDown = (e: MouseEvent) => stationRef.current && !stationRef.current.contains(e.target as Node) && setStationOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setStationOpen(false);
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [stationOpen]);
+
+  const rows = onlyOpen ? p.facilities.filter((r) => r.status === 'open') : p.facilities;
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const cur = Math.min(page, pageCount);
+  const pageRows = rows.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE);
+
+  return (
+    <section className="home-panel" aria-label="기본정보">
+      <div className="home-panel__top">
+        <div className="station-select" ref={stationRef}>
+          <button type="button" className="station-select__button" aria-haspopup="listbox" aria-expanded={stationOpen} aria-label={`역 선택: ${station?.name ?? ''}`} onClick={() => setStationOpen(!stationOpen)}>
+            <h1 className="t-display-40-bold">{station?.name ?? '역 없음'}</h1>
+            <IconStationChevron className="station-select__chevron" />
+          </button>
+          {stationOpen && (
+            <SimpleDropdown
+              options={p.stations.map((s) => ({ id: s.id, title: s.name, meta: s.id }))}
+              selectedId={p.stationId}
+              onSelect={(id) => {
+                setStationOpen(false);
+                setPage(1);
+                p.onStationChange(id);
+              }}
+            />
+          )}
+        </div>
+        <ModuleBar>
+          <Module icon={<IconLayers22 />} title="지도 편집" description="층별 평면도와 시설 위치 편집" onClick={() => p.onShortcut('map')} />
+          <Module icon={<IconRoute22 />} title="길안내" description="출발지–목적지 안내 경로 설정" onClick={() => p.onShortcut('route')} />
+          {/* TODO(spec): 경로 미리보기를 새 탭으로 열지 모달로 열지 미정 — 지금은 기존 미리보기 화면으로 이동 */}
+          <Module icon={<IconEye22 />} title="경로 미리보기" description="이용자 화면 기준으로 경로 확인" onClick={() => p.onShortcut('preview')} />
+        </ModuleBar>
+      </div>
+
+      <div className="home-section">
+        <div className="home-section__head home-section__head--indent">
+          <h2 className="home-section__title t-heading-24-bold">역 운영 정보</h2>
+          {/* TODO(spec): '수정' 누른 뒤 수정 화면이 아직 디자인되지 않음 */}
+          {p.onEditOperatingInfo && (
+            <LinkButton className="link-button--chevron" onClick={p.onEditOperatingInfo}>
+              수정
+              <IconChevronRight14 />
+            </LinkButton>
+          )}
+        </div>
+        <div className="info-card-row">
+          {p.operatingInfo.map((i) => (
+            <InfoCard key={i.label} label={i.label} value={i.value} />
+          ))}
+        </div>
+      </div>
+
+      <div className="home-section home-section--facilities">
+        <div className="home-section__head">
+          <h2 className="home-section__title t-heading-24-bold">시설 운영 정보</h2>
+          <span className="page-title__count t-label-12-bold">{p.facilities.length}</span>
+          <span className="home-section__spacer" />
+          <div className="home-section__chips">
+            <FilterChip tone="soft" label="전체" selected={!onlyOpen} onClick={() => (setOnlyOpen(false), setPage(1))} />
+            <FilterChip tone="soft" label="운영중" selected={onlyOpen} onClick={() => (setOnlyOpen(true), setPage(1))} />
+          </div>
+        </div>
+        <div role="table" aria-label="시설 운영 정보">
+          <TableRow header variant="store">
+            <TableCell width={COLS.name} header>
+              시설
+            </TableCell>
+            <TableCell width={COLS.floor} header>
+              층
+            </TableCell>
+            <TableCell width={COLS.hours} header>
+              운영시간
+            </TableCell>
+            <TableCell width={COLS.closed} header>
+              휴무
+            </TableCell>
+            <TableCell width={COLS.status} header>
+              상태
+            </TableCell>
+            <TableCell kind="fill" header />
+          </TableRow>
+          {pageRows.length === 0 && (
+            <TableEmpty icon={<IconStar width={22} height={22} />} title={p.facilities.length === 0 ? '아직 등록된 시설이 없어요' : '운영 중인 시설이 없어요'} description="편의시설 분류에서 시설을 넣어보세요" />
+          )}
+          {pageRows.map((r) => (
+            <TableRow key={`${r.categoryId}:${r.id}`} variant="store" label={`${r.name || '이름 없음'} — 편의시설 화면에서 보기`} onClick={() => p.onOpenFacility(r.categoryId, r.id)}>
+              <TableCell width={COLS.name}>
+                <TableCellField label="시설" value={r.name} type="readonly" editing={false} bold placeholder="—" />
+              </TableCell>
+              <TableCell width={COLS.floor}>
+                <TableCellField label="층" value={r.floor} type="readonly" editing={false} placeholder="—" />
+              </TableCell>
+              <TableCell width={COLS.hours}>
+                <TableCellField label="운영시간" value={r.hours} type="readonly" editing={false} placeholder="—" />
+              </TableCell>
+              <TableCell width={COLS.closed}>
+                <TableCellField label="휴무" value={r.closedDays} type="readonly" editing={false} placeholder="—" />
+              </TableCell>
+              <TableCell width={COLS.status}>{r.status && <StatusBadge status={r.status === 'open' ? 'active' : 'inactive'} label={ITEM_STATUS_LABEL[r.status]} />}</TableCell>
+              <TableCell kind="fill">
+                <IconChevronRight16 className="table-row__chevron" />
+              </TableCell>
+            </TableRow>
+          ))}
+        </div>
+        {rows.length > 0 && <Pagination page={cur} pageCount={pageCount} onChange={setPage} />}
+      </div>
+    </section>
+  );
+}

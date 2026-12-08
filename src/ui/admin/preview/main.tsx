@@ -7,6 +7,9 @@ import { createRoot } from 'react-dom/client';
 import { AdminShell, type AdminMenu } from '../AdminShell';
 import { FacilitiesScreen } from '../screens/FacilitiesScreen';
 import { TransportScreen, type TransportType } from '../screens/TransportScreen';
+import { HomeScreen, type FacilityStatusRow } from '../screens/HomeScreen';
+import { formatDays } from '../components/Dropdown';
+import type { ItemStatus } from '../data/itemRow';
 import { BUS_SUMMARY_COLUMNS, ExitScreen, PARKING_SUMMARY_COLUMNS, type SummarySection } from '../screens/ExitScreen';
 import { busRowsForExit, parkingRowsForExit, type ExitView } from '../data/exitView';
 import type { ItemRow } from '../data/itemRow';
@@ -108,7 +111,9 @@ let exitSeq = 0;
 const move = <T extends { id: string }>(list: T[], ids: string[]) => ids.map((id) => list.find((x) => x.id === id)!).filter(Boolean);
 
 function Preview() {
-  const [menu, setMenu] = useState<AdminMenu>('exits');
+  const [menu, setMenu] = useState<AdminMenu>('home');
+  const [stationId, setStationId] = useState('DJN');
+  const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<AdminMenu>>(new Set(['exits', 'facilities']));
   const [cats, setCats] = useState(INITIAL_CATS);
   const [catId, setCatId] = useState('DJN_002');
@@ -143,6 +148,20 @@ function Preview() {
     onChangedChange: setChanged,
   };
   const markChanged = (key: string) => setChanged(new Set(changed).add(key));
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const facilityRows: FacilityStatusRow[] = cats
+    .filter((c) => c.menu === 'facilities')
+    .flatMap((c) =>
+      (rowsBy.get(c.id) ?? []).map((r) => ({
+        id: r.id,
+        categoryId: c.id,
+        name: str(r.fields.name),
+        floor: NODES.find((n) => n.id === r.fields.arrivalNodeId)?.floor ?? '',
+        hours: str(r.fields.hours),
+        closedDays: Array.isArray(r.fields.closedDays) ? formatDays(r.fields.closedDays) : '',
+        status: (r.fields.status as ItemStatus | null) ?? null,
+      })),
+    );
 
   return (
     <AdminShell
@@ -154,7 +173,10 @@ function Preview() {
           if (next.has(m)) next.delete(m);
           else next.add(m);
           setOpen(next);
-        } else setMenu(m);
+        } else {
+          setMenu(m);
+          setNotice(null);
+        }
       }}
       exits={exits.map((e) => ({ id: e.id, name: e.name, count: sectionsFor(e).reduce((n, sec) => n + sec.rows.length, 0) + (placesBy.get(e.id)?.length ?? 0) }))}
       onCreateExit={(name) => {
@@ -171,6 +193,7 @@ function Preview() {
       selectedCategoryId={menu === 'exits' ? (exit?.id ?? null) : catId}
       onCategory={(m, id) => {
         setHighlight(null);
+        setNotice(null);
         setMenu(m);
         if (m === 'exits') setExitId(id);
         else setCatId(id);
@@ -227,7 +250,37 @@ function Preview() {
       onSave={() => (setChanged(new Set()), setSavedAt(new Date()))}
       onBackup={() => undefined}
     >
-      {menu === 'exits' && exit ? (
+      {menu === 'home' && !notice ? (
+        <HomeScreen
+          stations={[
+            { id: 'DJN', name: '대전역' },
+            { id: 'TEST', name: 'TEST 역' },
+          ]}
+          stationId={stationId}
+          onStationChange={setStationId}
+          onShortcut={(to) => setNotice(to === 'map' ? '지도 편집(층 목록 → 지도 편집)은 다음 단계에서 연결해요.' : to === 'route' ? '길안내 편집은 마지막 단계에서 연결해요.' : '경로 미리보기는 기존 TEST 역 시험 경로 화면으로 연결할 예정이에요.')}
+          operatingInfo={[
+            { label: '운영시간', value: '04:30 - 다음날 01:30' },
+            { label: '맞이방 개방', value: '04:30 - 다음날 01:30' },
+            { label: '매표 창구', value: '05:00 - 24:00' },
+          ]}
+          onEditOperatingInfo={() => setNotice('역 운영 정보 수정 화면은 아직 디자인이 없어요(명세 미정).')}
+          facilities={facilityRows}
+          onOpenFacility={(categoryId, rowId) => {
+            setCatId(categoryId);
+            setMenu('facilities');
+            setOpen(new Set(open).add('facilities'));
+            setHighlight(rowId);
+          }}
+        />
+      ) : notice ? (
+        <p style={{ padding: 40 }}>
+          {notice}{' '}
+          <button type="button" style={{ color: 'var(--blue-500)' }} onClick={() => setNotice(null)}>
+            돌아가기
+          </button>
+        </p>
+      ) : menu === 'exits' && exit ? (
         <ExitScreen
           key={exit.id}
           exitName={exit.name}
@@ -244,7 +297,7 @@ function Preview() {
           onChangedChange={setChanged}
         />
       ) : menu === 'facilities' && cat.menu === 'facilities' ? (
-        <FacilitiesScreen key={cat.id} categoryId={cat.id} categoryName={cat.name} floorOf={(id) => NODES.find((n) => n.id === id)?.floor ?? ''} nodeOptions={NODES} {...tableProps} />
+        <FacilitiesScreen key={cat.id} highlightRowId={highlight} categoryId={cat.id} categoryName={cat.name} floorOf={(id) => NODES.find((n) => n.id === id)?.floor ?? ''} nodeOptions={NODES} {...tableProps} />
       ) : menu === 'transport' && cat.type ? (
         <TransportScreen key={cat.id} type={cat.type} categoryName={cat.name} nodeOptions={[...exitOptions, ...NODES]} exitNodeOptions={exitOptions} highlightRowId={highlight} {...tableProps} />
       ) : (

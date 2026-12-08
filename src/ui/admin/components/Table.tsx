@@ -14,8 +14,8 @@ export function TableToolbar({ left, actions }: { left: ReactNode; actions: Reac
 }
 
 /** Figma `Table Row` — State Header·Default(·Hover·Editing은 칸 상태로 표현) */
-export function TableRow({ header = false, compact = false, highlight = false, children, onClick, label }: { header?: boolean; compact?: boolean; highlight?: boolean; children: ReactNode; onClick?: () => void; label?: string }) {
-  const cls = `table-row ${header ? 'table-row--header' : 'table-row--default'}${compact ? ' table-row--compact' : ''}${highlight ? ' table-row--highlight' : ''}`;
+export function TableRow({ header = false, compact = false, highlight = false, variant, children, onClick, label }: { header?: boolean; compact?: boolean; highlight?: boolean; variant?: 'store'; children: ReactNode; onClick?: () => void; label?: string }) {
+  const cls = `table-row ${header ? 'table-row--header' : 'table-row--default'}${compact ? ' table-row--compact' : ''}${highlight ? ' table-row--highlight' : ''}${variant ? ` table-row--${variant}` : ''}`;
   return (
     <div className={cls} role="row" aria-label={label} onClick={onClick} style={onClick ? { cursor: 'pointer' } : undefined}>
       {children}

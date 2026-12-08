@@ -25,11 +25,11 @@ export function StatusBadge({ status, label }: { status: 'active' | 'inactive'; 
 }
 
 /** Figma `Filter Chip` — State Selected·Default, Label·Count */
-export function FilterChip({ label, count, selected, onClick }: { label: string; count: number; selected: boolean; onClick: () => void }) {
+export function FilterChip({ label, count, selected, onClick, tone = 'solid' }: { label: string; count?: number; selected: boolean; onClick: () => void; tone?: 'solid' | 'soft' }) {
   return (
-    <button type="button" className={`filter-chip${selected ? ' filter-chip--selected' : ''}`} aria-pressed={selected} onClick={onClick}>
+    <button type="button" className={`filter-chip${tone === 'soft' ? ' filter-chip--soft' : ''}${selected ? ' filter-chip--selected' : ''}`} aria-pressed={selected} onClick={onClick}>
       <span className="filter-chip__label">{label}</span>
-      <span className="filter-chip__count">{count}</span>
+      {count !== undefined && <span className="filter-chip__count">{count}</span>}
     </button>
   );
 }

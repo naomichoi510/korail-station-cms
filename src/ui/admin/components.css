@@ -258,3 +258,55 @@
 .category-list__item--drop-after::after { bottom: -2px; }
 .category-item__handle { cursor: grab; }
 .menu--context { position: fixed; width: 160px; margin: 0; }
+
+/* ---------- 기본정보 (558:7030) ---------- */
+.nav-item--active:not(.nav-item--open) { background: var(--blue-50); }
+.nav-item--active:not(.nav-item--open) .nav-item__label { color: var(--blue-500); font-weight: 500; }
+.nav-item--active:not(.nav-item--open) svg { color: var(--blue-500); }
+/* 패널: 라운드 20, 안쪽 30/20, 묶음 사이 49 (Figma는 이 화면 패널에 그림자 없음) */
+.home-panel { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 49px; padding: 30px 20px; border-radius: var(--radius-20); background: var(--neutral-0); }
+.home-panel > * { flex: none; }
+.home-panel__top { display: flex; flex-direction: column; gap: 22px; }
+.station-select { position: relative; align-self: flex-start; }
+.station-select__button { display: flex; align-items: center; gap: 9px; color: var(--neutral-900); }
+.station-select__button h1 { margin: 0; white-space: nowrap; }
+.station-select__chevron { color: var(--neutral-600); flex: none; }
+.station-select .dropdown { top: 56px; }
+/* Module Bar · Module */
+.module-bar { display: flex; gap: 14px; min-width: 0; }
+.module { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 22px; border-radius: 16px; border: 1px solid var(--neutral-200); background: var(--neutral-0); text-align: left; }
+.module:hover { border-color: var(--blue-400); }
+.module:active, .module--pressed { background: var(--blue-50); border-color: var(--blue-500); }
+.module:active .module__tile, .module--pressed .module__tile { background: var(--neutral-0); }
+.module:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.module__tile { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--radius-12); background: var(--blue-50); color: var(--blue-500); }
+.module__texts { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.module__title { color: var(--neutral-900); white-space: nowrap; }
+.module__desc { color: var(--neutral-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.module__arrow { color: var(--neutral-500); flex: none; }
+/* 섹션 */
+.home-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.home-section--facilities { gap: 11px; }
+.home-section__head { display: flex; align-items: center; gap: 8px; min-height: 31px; }
+.home-section__head--indent { padding-left: 4px; }
+.home-section__title { margin: 0; color: var(--neutral-900); white-space: nowrap; }
+.home-section__spacer, .home-section__head--indent .home-section__title { flex: 1; min-width: 0; }
+.home-section__chips { display: flex; gap: 7px; }
+.home-section--facilities .pagination { padding-top: 8px; }
+/* Info Card */
+.info-card-row { display: flex; gap: 12px; min-width: 0; }
+.info-card { flex: 1 1 0; min-width: 0; display: flex; gap: 10px; align-items: flex-start; padding: 16px 18px; border-radius: var(--radius-12); background: var(--neutral-50); }
+.info-card__icon { color: var(--neutral-500); display: grid; flex: none; }
+.info-card__texts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.info-card__label { color: var(--neutral-600); white-space: nowrap; }
+.info-card__value { color: var(--neutral-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info-card__value--empty { color: var(--neutral-400); }
+/* 필터 칩 Soft (기본정보 '전체 · 운영중') */
+.filter-chip--soft { height: 27px; padding: 0 10px; border-radius: 14px; }
+.filter-chip--soft.filter-chip--selected { background: var(--blue-50); border-color: var(--blue-500); }
+.filter-chip--soft.filter-chip--selected .filter-chip__label { color: var(--blue-500); }
+/* 표 Table=Store: 헤더 32, 행 46, 왼쪽 18 · 칸 사이 8, 값 14px */
+.table-row--store { padding: 0 16px 0 18px; gap: 8px; }
+.table-row--store.table-row--header { height: 32px; }
+.table-row--store.table-row--default { height: 46px; }
+.table-row--store .cell-field__value { font-size: 14px; }
