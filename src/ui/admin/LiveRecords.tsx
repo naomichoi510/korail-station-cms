@@ -1,6 +1,7 @@
 import type { FormEvent, ReactNode } from 'react';
 import type { Category, Destination, LocalizedText, NavigationEntry, NodeRole, QrLocation } from '../../contract';
 import { deleteCategory, deleteDestination, deleteNavigationEntry, deleteQr, saveCategory, saveDestination, saveDestinationMenu, saveQr } from '../../domain/editor/commands';
+import { missingLocalizedText, missingLocationText } from '../../domain/editor/requiredLocationText';
 import type { CommandResult, Data, StationWorkspace } from '../../domain/editor/state';
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? '');
@@ -34,6 +35,12 @@ function RecordForm({ title, onSave, onDelete, children }: {
   </form>;
 }
 
+function RequiredInputNotice({ missing }: { missing: readonly string[] }) {
+  return missing.length > 0 ? <p className="notice notice-info" role="status">
+    게시 필수 입력 누락 · {missing.join(' · ')}. 초안으로 저장할 수 있습니다.
+  </p> : null;
+}
+
 function NodeSelect({ data, role, value = '' }: { data: Data; role: Extract<NodeRole, 'qr' | 'destination'>; value?: string }) {
   const nodes = data.nodes.filter(n => n.roles.includes(role) || n.id === value);
   return <label>{role === 'qr' ? '출발 지점' : '도착 지점'}
@@ -52,6 +59,7 @@ function QrForm({ ws, apply, qr }: RecordProps & { qr?: QrLocation }) {
       id: field(f, 'id'), nodeId: field(f, 'node'), label: localized(f, 'label'), description: localized(f, 'description'),
       signName: optionalText(localized(f, 'sign')), status: field(f, 'status') === 'active' ? 'active' : 'inactive',
     }))}>
+    {qr && <RequiredInputNotice missing={missingLocationText(qr)} />}
     <label>QR ID<input name="id" required maxLength={64} defaultValue={qr?.id} /></label>
     <NodeSelect data={ws.draft.data} role="qr" {...(qr ? { value: qr.nodeId } : {})} />
     <BilingualFields name="label" label="표시 이름" {...(qr ? { value: qr.label } : {})} />
@@ -67,6 +75,7 @@ function DestinationForm({ ws, apply, destination }: RecordProps & { destination
       nodeId: field(f, 'node'), name: localized(f, 'name'), description: localized(f, 'description'),
       platformNumber: field(f, 'number') ? Number(field(f, 'number')) : null,
     }))}>
+    {destination && <RequiredInputNotice missing={missingLocationText(destination)} />}
     <NodeSelect data={ws.draft.data} role="destination" {...(destination ? { value: destination.nodeId } : {})} />
     <BilingualFields name="name" label="목적지 이름" {...(destination ? { value: destination.name } : {})} />
     <BilingualFields name="description" label="목적지 설명" {...(destination ? { value: destination.description } : {})} />
@@ -77,6 +86,7 @@ function DestinationForm({ ws, apply, destination }: RecordProps & { destination
 function CategoryForm({ ws, apply, category }: RecordProps & { category?: Category }) {
   return <RecordForm title={category?.id ?? '새 카테고리'} {...(category ? { onDelete: () => apply(deleteCategory(ws, category.id)) } : {})}
     onSave={(f) => apply(saveCategory(ws, category?.id ?? field(f, 'id'), localized(f, 'name'), Boolean(category)))}>
+    {category && <RequiredInputNotice missing={missingLocalizedText(category.name, '카테고리 이름')} />}
     <label>카테고리 ID<input name="id" required maxLength={64} readOnly={Boolean(category)} defaultValue={category?.id} /></label>
     <BilingualFields name="name" label="카테고리 이름" {...(category ? { value: category.name } : {})} />
   </RecordForm>;
@@ -90,6 +100,10 @@ function MenuForm({ ws, apply, entry }: RecordProps & { entry?: NavigationEntry 
       id: entry?.id ?? field(f, 'id'), categoryId: field(f, 'category'), name: localized(f, 'name'),
       legacyMobileDestinationId: field(f, 'legacy') || null, destinationIds: f.getAll('destination').map(String),
     }, Boolean(entry)))}>
+    {entry && <RequiredInputNotice missing={[
+      ...missingLocalizedText(entry.name, '메뉴 이름'),
+      ...(entry.target.kind === 'destinations' && !entry.target.destinationIds.length ? ['연결할 목적지'] : []),
+    ]} />}
     <label>메뉴 ID<input name="id" required maxLength={64} readOnly={Boolean(entry)} defaultValue={entry?.id} /></label>
     <label>카테고리<select name="category" required defaultValue={entry?.categoryId ?? ''}><option value="">카테고리 선택</option>
       {data.categories.map(c => <option key={c.id} value={c.id}>{c.name.ko || c.id} · {c.id}</option>)}
@@ -110,7 +124,7 @@ export function LiveRecords({ ws, apply }: RecordProps) {
   const data = ws.draft.data;
   const props = { ws, apply };
   return <div className="live-records">
-    <section aria-label="QR 관리"><h2>QR</h2><p>같은 출발 지점에 서로 다른 QR ID를 등록할 수 있습니다.</p>
+    <section aria-label="QR 관리"><h2>QR</h2><p>같은 출발 지점에 서로 다른 QR ID를 등록할 수 있습니다. 게시하려면 각 QR의 한·영 이름과 위치 설명을 모두 입력하세요.</p>
       <QrForm {...props} />{data.qrLocations.map(q => <QrForm key={q.id} qr={q} {...props} />)}
     </section>
     <section aria-label="목적지 관리"><h2>목적지</h2>
@@ -119,7 +133,7 @@ export function LiveRecords({ ws, apply }: RecordProps) {
     <section aria-label="카테고리 관리"><h2>카테고리</h2>
       <CategoryForm {...props} />{data.categories.map(c => <CategoryForm key={c.id} category={c} {...props} />)}
     </section>
-    <section aria-label="메뉴 관리"><h2>모바일 메뉴</h2>
+    <section aria-label="메뉴 관리"><h2>모바일 메뉴</h2><p>시설 메뉴는 카테고리 ID facilities에 연결하고 메뉴 ID에 dining 또는 luggage-lockers를 사용합니다.</p>
       <MenuForm {...props} />{data.navigationEntries.map(e => <MenuForm key={e.id} entry={e} {...props} />)}
     </section>
   </div>;

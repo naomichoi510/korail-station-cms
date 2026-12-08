@@ -142,12 +142,20 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   for (const id of ['SYN-A', 'SYN-B', 'SYN-A']) {
     await qrForm.getByLabel('QR ID').fill(id);
     await qrForm.getByLabel('출발 지점').selectOption('SYNQA-N001');
+    await qrForm.getByLabel('표시 이름 한국어').fill(`합성 QR ${id}`);
+    await qrForm.getByLabel('표시 이름 영어').fill(`Synthetic QR ${id}`);
+    await qrForm.getByLabel('위치 설명 한국어').fill('합성 QR 위치 설명');
+    await qrForm.getByLabel('위치 설명 영어').fill('Synthetic QR description');
+    await qrForm.getByLabel('QR 상태').selectOption('active');
     await qrForm.getByRole('button', { name: '등록' }).click();
   }
   await expect(page.getByRole('alert')).toContainText('이미 등록된');
   const destination = page.getByRole('form', { name: '새 목적지', exact: true });
   await destination.getByLabel('도착 지점').selectOption('SYNQA-N003');
   await destination.getByLabel('목적지 이름 한국어').fill('합성 목적지');
+  await destination.getByLabel('목적지 이름 영어').fill('Synthetic destination');
+  await destination.getByLabel('목적지 설명 한국어').fill('합성 목적지 설명');
+  await destination.getByLabel('목적지 설명 영어').fill('Synthetic destination description');
   await destination.getByRole('button', { name: '등록' }).click();
   const category = page.getByRole('form', { name: '새 카테고리' });
   await category.getByLabel('카테고리 ID').fill('facilities');
@@ -171,6 +179,12 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   expect(draft.schemaVersion).toBe('1.1');
   expect(draft.data.floors).toHaveLength(2);
   expect(draft.data.qrLocations.map(q => [q.id, q.nodeId])).toEqual([['SYN-A', 'SYNQA-N001'], ['SYN-B', 'SYNQA-N001']]);
+  for (const qr of draft.data.qrLocations) {
+    expect(qr).toMatchObject({ label: { ko: `합성 QR ${qr.id}`, en: `Synthetic QR ${qr.id}` },
+      description: { ko: '합성 QR 위치 설명', en: 'Synthetic QR description' }, status: 'active' });
+  }
+  expect(draft.data.destinations[0]).toMatchObject({ name: { ko: '합성 목적지', en: 'Synthetic destination' },
+    description: { ko: '합성 목적지 설명', en: 'Synthetic destination description' }, nodeId: 'SYNQA-N003' });
   expect(draft.data.edges).toHaveLength(2);
   expect(draft.data.edges[0]).toMatchObject({ reverseEdgeId: null, guide: {
     title: { ko: '합성 제목', en: 'Synthetic title' }, instruction: { ko: '합성 안내', en: 'Synthetic instruction' },

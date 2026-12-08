@@ -13,9 +13,10 @@ export function RecordReviews({ ws, apply }: { ws: StationWorkspace; apply: (r: 
     <p>실제 확인한 자료에만 기록하세요. 공개본에는 근거 코드가 포함됩니다. 개인 정보와 승인 원문은 별도 보관하세요.</p>
     <label>기록할 자료<select value={selection} onChange={e => setSelection(e.target.value)}>
       <option value="">선택</option>
-      {rows.map(item => <option key={item.key} value={item.key}>{item.label} · {item.row.verification.status === 'verified' ? '확인 기록 있음' : '미검증'}</option>)}
+      {rows.map(item => <option key={item.key} value={item.key}>{item.label} · {item.missing?.length ? '필수 문구 입력 필요' : item.row.verification.status === 'verified' ? '확인 기록 있음' : '미검증'}</option>)}
     </select></label>
-    {selected && row && <form className="stack" key={`${selected.key}:${row.revision}`} onSubmit={e => {
+    {selected?.missing?.length ? <p role="status">검증 전 입력 필요 · {selected.missing.join(' · ')}. QR·목적지·메뉴에서 수정하세요.</p>
+      : selected && row && <form className="stack" key={`${selected.key}:${row.revision}`} onSubmit={e => {
       e.preventDefault();
       const form = new FormData(e.currentTarget);
       apply(recordReview(ws, selected.key, row.revision, {

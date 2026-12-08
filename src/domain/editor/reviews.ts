@@ -1,11 +1,14 @@
 import type { Asset, DirectedEdge, Reviewable } from '../../contract';
 import { isContractDateTime } from '../../../vendor/mobile-station/packages/station-core/src/dates.ts';
+import { missingLocationText } from './requiredLocationText';
 import { bumpRevision } from '../revision';
 import { fail, ok, type CommandResult, type StationWorkspace } from './state';
 
 export const referenceCode = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/;
 
-export function reviewRows(ws: StationWorkspace) {
+type ReviewRow = { key: string; label: string; row: Reviewable | Asset; missing?: readonly string[] };
+
+export function reviewRows(ws: StationWorkspace): ReviewRow[] {
   const d = ws.draft.data;
   return [
     { key: 'station', label: `역사 ${d.station.id}`, row: d.station },
@@ -16,8 +19,8 @@ export function reviewRows(ws: StationWorkspace) {
       { key: `guide:${row.id}`, label: `구간 안내 ${row.id}`, row: row.guide },
       ...(row.guide.direction ? [{ key: `direction:${row.id}`, label: `안내 방향 ${row.id}`, row: row.guide.direction }] : []),
     ]),
-    ...d.destinations.map(row => ({ key: `destination:${row.id}`, label: `목적지 ${row.id}`, row })),
-    ...d.qrLocations.map(row => ({ key: `qr:${row.id}`, label: `QR ${row.id}`, row })),
+    ...d.destinations.map(row => ({ key: `destination:${row.id}`, label: `목적지 ${row.id}`, row, missing: missingLocationText(row) })),
+    ...d.qrLocations.map(row => ({ key: `qr:${row.id}`, label: `QR ${row.id}`, row, missing: missingLocationText(row) })),
     ...d.assets.map(row => ({ key: `asset:${row.id}`, label: `지도·사진 ${row.id}`, row })),
   ];
 }
@@ -25,8 +28,10 @@ export function reviewRows(ws: StationWorkspace) {
 export function recordReview(ws: StationWorkspace, key: string, expectedRevision: string, input: {
   reference: string; verifiedAt: string; eligible: boolean; mediaApproval: string | null;
 }, now = new Date()): CommandResult {
-  const found = reviewRows(ws).find(r => r.key === key)?.row;
+  const selected = reviewRows(ws).find(r => r.key === key);
+  const found = selected?.row;
   if (!found || found.revision !== expectedRevision) return fail('자료가 바뀌었습니다. 현재 revision을 확인하고 다시 기록하세요.');
+  if (selected?.missing?.length) return fail(`필수 문구를 입력한 뒤 검증을 기록하세요. ${selected.missing.join(' · ')}`);
   if (ws.draft.data.station.id === 'TEST') return fail('TEST 자료에는 실제 승인 기록을 적용할 수 없습니다.');
   if (!referenceCode.test(input.reference) || !isContractDateTime(input.verifiedAt) || Date.parse(input.verifiedAt) > now.getTime()) {
     return fail('근거 식별 코드 및 실제 확인 일시를 입력하세요.');

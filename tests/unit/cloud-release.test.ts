@@ -309,3 +309,33 @@ it('로컬 검증 기록은 현재 자료 revision에 결합되며 승인 근거
     verification: { status: 'verified', evidence: { revision: asset.revision, reference: 'LAB-reviewed' } },
   });
 });
+
+it.each([
+  { kind: 'QR', suffix: 'qr', expected: '위치 설명 영어' },
+  { kind: '목적지', suffix: 'destination', expected: '목적지 설명 영어' },
+])('$kind 필수 설명 공백은 초안 저장과 검증 기록을 구분합니다', ({ suffix, expected }) => {
+  const draft = fixture().draft;
+  const row = suffix === 'qr' ? draft.data.qrLocations[0]! : draft.data.destinations[0]!;
+  row.description.en = '   ';
+  const ws = { draft, files: new Map<string, Blob>(), meta: emptyMeta() };
+  const proof = { reference: 'LAB-reviewed', verifiedAt: '2026-12-09T00:00:00Z', mediaApproval: null, eligible: false };
+  expect(recordReview(ws, `${suffix}:${row.id}`, row.revision, proof, new Date(clock)))
+    .toMatchObject({ ok: false, message: expect.stringContaining(expected) });
+  expect(row.description.en).toBe('   ');
+  row.description.en = 'Synthetic verified description';
+  expect(recordReview(ws, `${suffix}:${row.id}`, row.revision, proof, new Date(clock)).ok).toBe(true);
+});
+
+it('DJN 설정은 한 역사만 열며 TEST와 다른 역사 초안은 저장하지 않습니다', async () => {
+  const h = setup();
+  const configuration = {
+    ...h.env, STATION_RELEASE_HOSTNAME: 'cms.example.invalid', STATION_RELEASE_STATION_ID: 'DJN',
+    STATION_PUBLIC_MOBILE_ORIGIN: 'https://mobile.example.invalid',
+  };
+  const options = { configuration, hostname: 'https://cms.example.invalid', origin: 'https://cms.example.invalid' };
+  expect((await h.call('/api/admin/stations/DJN/release', 'GET', undefined, undefined, options)).status).toBe(200);
+  expect((await h.call('/api/admin/stations/TEST/draft', 'PUT', fixture().zip, null, options)).status).toBe(404);
+  expect((await h.call('/api/admin/stations/DJN/draft', 'PUT', fixture().zip, null, options)).status).toBe(422);
+  expect((await h.call('/api/stations/DJN/current', 'GET', undefined, undefined, options)).status).toBe(404);
+  expect(h.bucket.writes).toBe(0);
+});
