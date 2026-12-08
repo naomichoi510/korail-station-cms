@@ -24,7 +24,8 @@ export function TableRow({ header = false, compact = false, highlight = false, c
 }
 
 export function TableCell({ width, kind, children, header = false }: { width?: number; kind?: 'checkbox' | 'fill'; children?: ReactNode; header?: boolean }) {
-  const style: CSSProperties | undefined = width ? { width } : undefined;
+  // 폭은 Figma 값을 기준(basis)으로 두고, 창이 좁으면 비율대로 줄어듭니다(가로 스크롤 없음).
+  const style: CSSProperties | undefined = width ? { flex: `0 1 ${width}px` } : undefined;
   return (
     <div className={`table-cell${kind ? ` table-cell--${kind}` : ''}`} style={style} role={header ? 'columnheader' : 'cell'}>
       {children}

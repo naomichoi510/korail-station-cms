@@ -16,7 +16,7 @@ export function PhotoPreview({ url, fileName }: { url: string | null; fileName: 
 export function PhotoChip({ fileName, previewUrl, label, onClick }: { fileName: string | null; previewUrl: string | null; label: string; onClick: () => void }) {
   const [hover, setHover] = useState(false);
   return (
-    <div style={{ position: 'relative' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <div style={{ position: 'relative', minWidth: 0, maxWidth: '100%' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <button type="button" className={`photo-chip${fileName ? '' : ' photo-chip--empty'}`} aria-label={`${label} 사진: ${fileName ?? '사진 없음'}`} onClick={onClick}>
         {fileName && <IconImage16 />}
         <span className="photo-chip__name">{fileName ?? '사진 없음'}</span>
