@@ -63,11 +63,9 @@ export async function importStationZip(zip: Uint8Array, opts: { parser?: DOMPars
   } catch {
     return { ok: false, problems: ['station.json을 읽을 수 없습니다(JSON/UTF-8 오류).'] };
   }
-  const shape = checkDraftShape(draft);
-  if (shape.length) return { ok: false, problems: shape };
-  const d = draft as DraftEnvelope;
-  const problems = [...checkIdsAndRefs(d), ...editorConsistencyProblems(d.data)];
+  const problems = draftProblems(draft);
   if (problems.length) return { ok: false, problems };
+  const d = draft as DraftEnvelope;
 
   // 파일 ↔ Asset 1:1 대조
   const expected = new Set(d.data.assets.map((a) => a.path));
@@ -153,6 +151,24 @@ function checkDraftShape(v: unknown): string[] {
     typeof r.revision === 'string' && r.revision !== '' && typeof r.developmentOnly === 'boolean' && isObj(r.verification) && (r.verification.status === 'unverified' || r.verification.status === 'verified');
   const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
   const point = (p: unknown) => isObj(p) && finite(p.x) && finite(p.y);
+  for (const category of data.categories as unknown[]) {
+    if (!isObj(category) || typeof category.id !== 'string' || !isText(category.name)) out.push('categories 항목 형식 오류');
+  }
+  for (const entry of data.navigationEntries as unknown[]) {
+    if (!isObj(entry) || typeof entry.id !== 'string' || typeof entry.categoryId !== 'string' || !isText(entry.name) ||
+      !isObj(entry.target) || !['destinations', 'tool', 'content', 'pending'].includes(String(entry.target.kind)) ||
+      (entry.target.kind === 'destinations' && (!Array.isArray(entry.target.destinationIds) ||
+        !entry.target.destinationIds.every(id => typeof id === 'string')))) out.push('navigationEntries 항목 형식 오류');
+  }
+  for (const qr of data.qrLocations as unknown[]) {
+    if (!isObj(qr) || typeof qr.id !== 'string' || typeof qr.nodeId !== 'string' || !isText(qr.label) ||
+      !Array.isArray(qr.legacyOriginIds) || !qr.legacyOriginIds.every(id => typeof id === 'string') ||
+      !reviewable(qr)) out.push('qrLocations 항목 형식 오류');
+  }
+  for (const destination of data.destinations as unknown[]) {
+    if (!isObj(destination) || typeof destination.id !== 'string' || typeof destination.nodeId !== 'string' ||
+      !isText(destination.name) || !reviewable(destination)) out.push('destinations 항목 형식 오류');
+  }
   for (const f of data.floors as unknown[]) if (!isObj(f) || typeof f.id !== 'string' || !isText(f.name) || !reviewable(f)) out.push('floors 항목 형식 오류');
   for (const n of data.nodes as unknown[]) if (!isObj(n) || typeof n.id !== 'string' || typeof n.floorId !== 'string' || !isText(n.name) || !point(n.point) || !Array.isArray(n.roles) || !reviewable(n)) out.push('nodes 항목 형식 오류');
   for (const e of data.edges as unknown[]) {
@@ -167,6 +183,14 @@ function checkDraftShape(v: unknown): string[] {
     if (!isObj(a) || typeof a.id !== 'string' || typeof a.path !== 'string' || typeof a.contentHash !== 'string' || !/^[0-9a-f]{64}$/.test(a.contentHash) || !Number.isSafeInteger(a.byteLength) || !reviewable(a)) out.push('assets 항목 형식 오류');
   }
   return [...new Set(out)];
+}
+
+/** 초안 형태와 참조만 검사합니다. 필수 게시 정보가 비어 있는 초안은 저장할 수 있습니다. */
+export function draftProblems(input: unknown): string[] {
+  const shape = checkDraftShape(input);
+  if (shape.length) return shape;
+  const draft = input as DraftEnvelope;
+  return [...checkIdsAndRefs(draft), ...editorConsistencyProblems(draft.data)];
 }
 
 function checkIdsAndRefs(d: DraftEnvelope): string[] {
@@ -189,8 +213,27 @@ function checkIdsAndRefs(d: DraftEnvelope): string[] {
   check(data.destinations.map((x) => x.id), 'D', '목적지');
   const assets = new Map(data.assets.map((a) => [a.id, a]));
   check(data.assets.map((x) => x.id), 'A', '자산');
-  for (const c of data.categories) if (!isSlug(c.id)) out.push(`카테고리 ID 형식 오류: ${c.id}`);
-  for (const q of data.qrLocations) if (!isQrId(q.id)) out.push(`QR ID 형식 오류: ${q.id}`);
+  const categoryIds = new Set<string>();
+  for (const c of data.categories) {
+    if (!isSlug(c.id) || categoryIds.has(c.id)) out.push(`카테고리 ID 형식 또는 중복: ${c.id}`);
+    categoryIds.add(c.id);
+  }
+  const entryIds = new Set<string>();
+  const destinations = new Set(data.destinations.map(x => x.id));
+  for (const entry of data.navigationEntries) {
+    if (!isSlug(entry.id) || entryIds.has(entry.id)) out.push(`메뉴 ID 형식 또는 중복: ${entry.id}`);
+    entryIds.add(entry.id);
+    if (!categoryIds.has(entry.categoryId)) out.push(`${entry.id}: 카테고리 참조 오류`);
+    if (entry.target.kind === 'destinations' && (entry.target.destinationIds.some(id => !destinations.has(id)) ||
+      new Set(entry.target.destinationIds).size !== entry.target.destinationIds.length)) out.push(`${entry.id}: 목적지 참조 오류`);
+  }
+  const qrIds = new Set<string>();
+  for (const q of data.qrLocations) {
+    for (const id of [q.id, ...q.legacyOriginIds]) {
+      if (!isQrId(id) || qrIds.has(id)) out.push(`QR ID 형식 또는 중복: ${id}`);
+      qrIds.add(id);
+    }
+  }
   for (const f of data.floors) if (f.mapAssetId !== null && assets.get(f.mapAssetId)?.kind !== 'floorMap') out.push(`${f.id}: 평면도 참조 오류`);
   for (const n of data.nodes) if (!floors.has(n.floorId)) out.push(`${n.id}: 층 참조 오류`);
   for (const e of data.edges) {

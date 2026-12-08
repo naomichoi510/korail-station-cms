@@ -6,8 +6,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-h1 { font-size: 16px; margin: 0; }
-h2 { font-size: 13px; margin: 0 0 8px; color: #4b5563; }
+:where(.app) h1 { font-size: 16px; margin: 0; }
+:where(.app, .live-controls) h2 { font-size: 13px; margin: 0 0 8px; color: #4b5563; }
 .muted { color: #6b7280; }
 
 .app {
@@ -27,7 +27,7 @@ h2 { font-size: 13px; margin: 0 0 8px; color: #4b5563; }
   background: #fff;
   border-bottom: 1px solid #dde3ea;
 }
-.station-select { display: flex; align-items: center; gap: 6px; }
+:where(.app) .station-select { display: flex; align-items: center; gap: 6px; }
 .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #e5e7eb; }
 .badge-warn { background: #fff4d6; color: #8a5a00; }
 
@@ -109,18 +109,19 @@ h2 { font-size: 13px; margin: 0 0 8px; color: #4b5563; }
   font-variant-numeric: tabular-nums;
 }
 
-h3 { font-size: 13px; margin: 8px 0 4px; }
+:where(.app, .live-controls) h3 { font-size: 13px; margin: 8px 0 4px; }
 .small { font-size: 12px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .stack { display: grid; gap: 8px; }
 .row { display: flex; gap: 6px; align-items: end; flex-wrap: wrap; }
 .plain { border: 0; padding: 0; margin: 0; min-width: 0; }
-label { display: grid; gap: 2px; font-size: 12px; color: #4b5563; }
-label.check { display: flex; align-items: center; gap: 6px; color: #1f2937; }
-input, select, textarea { font: inherit; padding: 5px 7px; border: 1px solid #cfd6df; border-radius: 6px; background: #fff; color: #1f2937; }
-textarea { min-height: 52px; resize: vertical; }
-button { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid #2f6fde; background: #2f6fde; color: #fff; cursor: pointer; }
-button:disabled { opacity: 0.5; cursor: default; }
+/* 호환 화면과 명시적으로 재사용한 편집 폼의 기본 스타일입니다. */
+:where(.app, .live-controls) label { display: grid; gap: 2px; font-size: 12px; color: #4b5563; }
+:where(.app, .live-controls) label.check { display: flex; align-items: center; gap: 6px; color: #1f2937; }
+:where(.app, .live-controls) :is(input, select, textarea) { font: inherit; padding: 5px 7px; border: 1px solid #cfd6df; border-radius: 6px; background: #fff; color: #1f2937; }
+:where(.app, .live-controls) textarea { min-height: 52px; resize: vertical; }
+:where(.app) button { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid #2f6fde; background: #2f6fde; color: #fff; cursor: pointer; }
+:where(.app) button:disabled { opacity: 0.5; cursor: default; }
 .btn-secondary { background: #fff; color: #1f2937; border-color: #cfd6df; }
 .btn-danger { background: #fff; color: #b42318; border-color: #f1b8b2; }
 button.link { background: none; border: 0; color: #2f6fde; padding: 0 4px; }

@@ -22,12 +22,14 @@
       "node",
       "vite/client"
     ],
-    "allowJs": false
+    "allowJs": false,
+    "allowImportingTsExtensions": true
   },
   "include": [
     "tests",
     "vite.config.ts",
     "vitest.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.release.config.ts"
   ]
 }

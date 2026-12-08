@@ -20,12 +20,15 @@
     "skipLibCheck": false,
     "types": [
       "vite/client"
-    ]
+    ],
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src",
     "contract/v1.1/types.ts",
     "contract/v1.1/routing.types.ts",
-    "contract/v1.1/fixture.types.ts"
+    "contract/v1.1/fixture.types.ts",
+    "server",
+    "functions"
   ]
 }

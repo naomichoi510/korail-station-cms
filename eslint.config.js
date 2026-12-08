@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist', 'dist-preview', 'test-results', 'playwright-report', 'private-data', 'node_modules', 'contract'] },
+  { ignores: ['dist', 'dist-preview', 'test-results', 'playwright-report', 'private-data', 'node_modules', 'contract', 'vendor/mobile-station/packages/station-core/contract'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ['scripts/**/*.mjs'], languageOptions: { globals: { ...globals.node } } },

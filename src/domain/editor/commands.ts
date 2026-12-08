@@ -1,6 +1,7 @@
-import type { Asset, DirectedEdge, DraftEnvelope, EdgeKind, Floor, LocalizedText, NodeRole, Point, Reviewable, StationNode } from '../../contract';
+import type { Asset, Category, Destination, DirectedEdge, DraftEnvelope, EdgeKind, Floor, LocalizedText, NavigationEntry, NodeRole, Point, QrLocation, Reviewable, Station, StationNode } from '../../contract';
+import { dropOrphanAssets } from './assets';
 import { scaledDistance, samePoint } from '../geometry';
-import { formatObjectId, isObjectId, isStationId, nextObjectId, type ObjectIdKind } from '../ids';
+import { formatObjectId, isObjectId, isQrId, isSlug, isStationId, nextObjectId, type ObjectIdKind } from '../ids';
 import { assetRevision, bumpRevision, INITIAL_REVISION } from '../revision';
 import { emptyMeta, fail, ok, type CommandResult, type Data, type StationWorkspace } from './state';
 import { isInsideViewBox, quantizePoint } from '../coords/viewport';
@@ -50,6 +51,118 @@ export function createStation(stationId: string, name: LocalizedText): CommandRe
     },
   };
   return ok({ draft, files: new Map(), meta: emptyMeta() });
+}
+
+export function updateStation(ws: StationWorkspace, patch: Partial<Pick<Station, 'name' | 'operatingHours'>>): CommandResult {
+  const data = ws.draft.data;
+  return ok(commit(ws, { ...data, station: invalidate({ ...data.station, ...patch }) }));
+}
+
+type QrFields = Pick<QrLocation, 'id' | 'nodeId' | 'label' | 'description' | 'status' | 'signName'>;
+
+export function saveQr(ws: StationWorkspace, previousId: string | null, fields: QrFields): CommandResult {
+  const data = ws.draft.data;
+  const current = data.qrLocations.find(q => q.id === previousId);
+  if (previousId !== null && !current) return fail('수정할 QR이 없습니다.');
+  if (!isQrId(fields.id)) return fail('QR ID는 하이픈으로 구분한 대문자·숫자 형식이어야 합니다.');
+  if (data.qrLocations.some(q => (q !== current && q.id === fields.id) || q.legacyOriginIds.includes(fields.id))) {
+    return fail('이미 등록된 QR ID 또는 이전 QR 별칭입니다.');
+  }
+  const node = data.nodes.find(n => n.id === fields.nodeId);
+  if (!node || (!node.roles.includes('qr') && current?.nodeId !== node.id)) return fail('QR 역할이 있는 출발 지점을 선택하세요.');
+  const entry = current ? invalidate({ ...current, ...fields }) : {
+    ...newReviewable(), ...fields, facingDegrees: null, photo: null, aliases: [], legacyOriginIds: [], landmarks: [],
+  };
+  const qrLocations = current ? data.qrLocations.map(q => q === current ? entry : q) : [...data.qrLocations, entry];
+  return ok(commit(ws, { ...data, qrLocations }));
+}
+
+export function deleteQr(ws: StationWorkspace, id: string): CommandResult {
+  const data = ws.draft.data;
+  const photo = data.qrLocations.find(q => q.id === id)?.photo;
+  const files = new Map(ws.files);
+  const next = dropOrphanAssets({ ...data, qrLocations: data.qrLocations.filter(q => q.id !== id) }, files, photo ? [photo.assetId] : []);
+  return ok(commit(ws, next, ws.meta, files));
+}
+
+type DestinationFields = Pick<Destination, 'nodeId' | 'name' | 'description' | 'platformNumber'>;
+
+export function saveDestination(ws: StationWorkspace, id: string | null, fields: DestinationFields): CommandResult {
+  const data = ws.draft.data;
+  const current = data.destinations.find(d => d.id === id);
+  if (id !== null && !current) return fail('수정할 목적지가 없습니다.');
+  const node = data.nodes.find(n => n.id === fields.nodeId);
+  if (!node || (!node.roles.includes('destination') && current?.nodeId !== node.id)) return fail('목적지 역할이 있는 도착 지점을 선택하세요.');
+  if (fields.platformNumber !== null && (!Number.isSafeInteger(fields.platformNumber) || fields.platformNumber < 1)) {
+    return fail('승강장 번호는 양의 정수여야 합니다.');
+  }
+  if (current) {
+    const destinations = data.destinations.map(d => d === current ? invalidate({ ...d, ...fields }) : d);
+    return ok(commit(ws, { ...data, destinations }));
+  }
+  const issued = issue(ws, 'D', data.destinations.map(d => d.id));
+  const destination = { id: issued.id, ...newReviewable(), ...fields, arrivalPhoto: null };
+  return ok(commit(ws, { ...data, destinations: [...data.destinations, destination] }, issued.meta));
+}
+
+export function deleteDestination(ws: StationWorkspace, id: string): CommandResult {
+  const data = ws.draft.data;
+  const references = data.navigationEntries.filter(e => e.target.kind === 'destinations' && e.target.destinationIds.includes(id)).map(e => e.id);
+  if (references.length) return fail('먼저 이 목적지에 연결된 메뉴를 수정하세요.', references);
+  const photo = data.destinations.find(d => d.id === id)?.arrivalPhoto;
+  const files = new Map(ws.files);
+  const next = dropOrphanAssets({ ...data, destinations: data.destinations.filter(d => d.id !== id) }, files, photo ? [photo.assetId] : []);
+  return ok(commit(ws, next, ws.meta, files));
+}
+
+export function saveCategory(ws: StationWorkspace, id: string, name: LocalizedText, editing: boolean): CommandResult {
+  const data = ws.draft.data;
+  const current = data.categories.find(c => c.id === id);
+  if (!isSlug(id)) return fail('카테고리 ID는 소문자·숫자·하이픈으로 입력하세요.');
+  if (editing !== Boolean(current)) return fail('카테고리가 이미 등록됐거나 수정할 카테고리가 없습니다.');
+  const entry: Category = current ? { ...current, name } : {
+    id, name, order: data.categories.reduce((max, c) => Math.max(max, c.order), 0) + 1,
+  };
+  const categories = current ? data.categories.map(c => c === current ? entry : c) : [...data.categories, entry];
+  return ok(commit(ws, { ...data, categories }));
+}
+
+export function deleteCategory(ws: StationWorkspace, id: string): CommandResult {
+  const data = ws.draft.data;
+  const references = data.navigationEntries.filter(e => e.categoryId === id).map(e => e.id);
+  if (references.length) return fail('먼저 이 카테고리에 속한 메뉴를 옮기거나 삭제하세요.', references);
+  return ok(commit(ws, { ...data, categories: data.categories.filter(c => c.id !== id) }));
+}
+
+type MenuFields = Pick<NavigationEntry, 'id' | 'categoryId' | 'name' | 'legacyMobileDestinationId'> & { destinationIds: string[] };
+
+export function saveDestinationMenu(ws: StationWorkspace, fields: MenuFields, editing: boolean): CommandResult {
+  const data = ws.draft.data;
+  const current = data.navigationEntries.find(e => e.id === fields.id);
+  if (!isSlug(fields.id)) return fail('메뉴 ID는 소문자·숫자·하이픈으로 입력하세요.');
+  if (editing !== Boolean(current)) return fail('메뉴가 이미 등록됐거나 수정할 메뉴가 없습니다.');
+  if (current && current.target.kind !== 'destinations') return fail('기존 도구·안내 메뉴는 목적지 메뉴로 바꿀 수 없습니다.');
+  if (!data.categories.some(c => c.id === fields.categoryId)) return fail('등록된 카테고리를 선택하세요.');
+  const { destinationIds, ...rest } = fields;
+  if (new Set(destinationIds).size !== destinationIds.length || destinationIds.some(id => !data.destinations.some(d => d.id === id))) {
+    return fail('등록된 목적지를 중복 없이 선택하세요.');
+  }
+  const alias = fields.legacyMobileDestinationId;
+  if (alias !== null && !isSlug(alias)) return fail('기존 모바일 연결 ID의 형식을 확인하세요.');
+  const entry: NavigationEntry = {
+    ...rest,
+    order: current?.categoryId === fields.categoryId ? current.order :
+      data.navigationEntries.filter(e => e.categoryId === fields.categoryId).reduce((max, e) => Math.max(max, e.order), 0) + 1,
+    target: { kind: 'destinations', destinationIds },
+    pendingDetail: current?.pendingDetail ?? null,
+  };
+  const navigationEntries = current ? data.navigationEntries.map(e => e === current ? entry : e) : [...data.navigationEntries, entry];
+  return ok(commit(ws, { ...data, navigationEntries }));
+}
+
+export function deleteNavigationEntry(ws: StationWorkspace, id: string): CommandResult {
+  const data = ws.draft.data;
+  return ok(commit(ws, { ...data, navigationEntries: data.navigationEntries.filter(e => e.id !== id) }));
 }
 
 // ───────────────────────── 층·평면도 ─────────────────────────
@@ -147,6 +260,12 @@ export function updateNode(ws: StationWorkspace, nodeId: string, patch: { name?:
   const node = data.nodes.find((n) => n.id === nodeId);
   if (!node) return fail('지점을 찾을 수 없습니다.');
   const roles = patch.roles ? [...new Set(patch.roles)] : node.roles;
+  if (node.roles.includes('qr') && !roles.includes('qr') && data.qrLocations.some(q => q.nodeId === nodeId)) {
+    return fail('먼저 연결된 QR을 다른 지점으로 옮기거나 삭제하세요.');
+  }
+  if (node.roles.includes('destination') && !roles.includes('destination') && data.destinations.some(d => d.nodeId === nodeId)) {
+    return fail('먼저 연결된 목적지를 다른 지점으로 옮기거나 삭제하세요.');
+  }
   const name = patch.name ?? node.name;
   if (name.ko === node.name.ko && name.en === node.name.en && roles.join() === node.roles.join()) return ok(ws);
   const next = invalidate({ ...node, name, roles });
@@ -293,6 +412,25 @@ export function updateEdge(ws: StationWorkspace, edgeId: string, patch: EdgePatc
   return ok(commit(ws, { ...data, edges: data.edges.map((e) => (e.id === edgeId ? next : e)) }));
 }
 
+export function setSurveyDistance(ws: StationWorkspace, edgeId: string, meters: number | null, evidenceRef: string): CommandResult {
+  const data = ws.draft.data;
+  const edge = data.edges.find(e => e.id === edgeId);
+  if (!edge) return fail('구간을 찾을 수 없습니다.');
+  const evidence = evidenceRef.trim();
+  const [whole = '', fractional = ''] = String(meters).split('.');
+  const millimeters = whole + fractional.padEnd(3, '0');
+  if (meters !== null && (meters <= 0 || fractional.length > 3 || !/^\d+$/.test(millimeters) ||
+    BigInt(millimeters) > BigInt(Number.MAX_SAFE_INTEGER) || !evidence)) {
+    return fail('실측 거리는 양수이며 소수 셋째 자리까지 입력하고 근거를 함께 기록하세요.');
+  }
+  const floorId = data.nodes.find(n => n.id === edge.fromNodeId)?.floorId;
+  const floor = data.floors.find(f => f.id === floorId);
+  const distanceMeters = meters === null ? (floor && edge.geometry.length > 1 ? scaledDistance(edge.geometry, floor) : null)
+    : { value: meters, source: 'survey' as const, evidenceRef: evidence };
+  const next = invalidate({ ...edge, distanceMeters });
+  return ok(commit(ws, { ...data, edges: data.edges.map(e => e.id === edgeId ? next : e) }));
+}
+
 /** 구간 안내 문구 편집. 문구 변경은 안내(guide) 검증을 무효화합니다. */
 export function updateEdgeGuideText(
   ws: StationWorkspace,
@@ -336,7 +474,9 @@ export function deleteEdge(ws: StationWorkspace, edgeId: string): CommandResult 
   const edges = data.edges
     .filter((e) => e.id !== edgeId)
     .map((e) => (e.reverseEdgeId === edgeId ? invalidate({ ...e, reverseEdgeId: null }) : e));
-  return ok(commit(ws, { ...data, edges }));
+  const files = new Map(ws.files);
+  const assets = [edge.guide.photo, edge.guide.stepMap].flatMap(ref => ref ? [ref.assetId] : []);
+  return ok(commit(ws, dropOrphanAssets({ ...data, edges }, files, assets), ws.meta, files));
 }
 
 /** 편집 보조 검사: 같은 층 geometry 끝점이 노드 좌표와 같은지, 역방향 상호 참조가 맞는지. 공통 validator가 아닙니다. */

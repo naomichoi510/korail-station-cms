@@ -54,6 +54,22 @@ describe('IndexedDB 저장소', () => {
     expect(back?.files.size).toBe(1);
   });
 
+  it('같은 초안을 연 두 탭에서 늦은 저장이 먼저 저장한 자료를 덮어쓰지 않습니다', async () => {
+    const factory = new IDBFactory();
+    const first = await openRepository(factory, 'test-tabs');
+    const second = await openRepository(factory, 'test-tabs');
+    const initial = station('SYN');
+    await first.save(initial, null);
+    const expected = (await second.load('SYN'))!;
+    const winner = must(addNode(initial, 'SYN-F001', { x: 1, y: 1 })).ws;
+    const stale = must(addNode(expected, 'SYN-F001', { x: 2, y: 2 })).ws;
+    expect(winner.draft.revision).toBe(stale.draft.revision);
+    await first.save(winner, initial);
+    await expect(second.save(stale, expected)).rejects.toThrow('다른 탭에서');
+    await expect(second.save(initial, null)).rejects.toThrow('다른 탭에서');
+    expect((await first.load('SYN'))?.draft).toEqual(winner.draft);
+  });
+
   it('참조되지 않는 파일이나 1.1이 아닌 draft는 저장하지 않는다', async () => {
     const repo = await openRepository(new IDBFactory(), 'test4');
     const ws = station('DJN');

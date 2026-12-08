@@ -1,0 +1,91 @@
+/*
+ * 관리자 시스템 디자인 토큰 (Figma 파일 CEiGNIM68NrcQHj2OSb1JX, "관리자시스템_디자인시스템" 557:2474)
+ * - 색: Figma 색 스타일 이름 그대로 (Neutral/*, Blue/*, Red/*, Green/600)
+ * - 글자: "관리자시스템/*" 텍스트 스타일 → .t-* 클래스
+ * - 그림자: "관리자시스템/Shadow/*", "관리자시스템/Focus/Ring"
+ * hex 직접 입력은 명세 "스타일이 없어 직접 넣은 색" 예외만 --x-* 로 둡니다.
+ */
+/* TODO(font): Pretendard를 CDN에서 불러옵니다. 사내 배포·오프라인 환경이면 폰트 파일을 저장소에 넣는 방식으로 바꿔야 합니다(개발자 확인). */
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+
+:root {
+  /* Color styles */
+  --neutral-0: #ffffff;
+  --neutral-50: #f5f7f8;
+  --neutral-100: #eaf0f4;
+  --neutral-200: #d9e1e8;
+  --neutral-400: #98a6b5;
+  --neutral-500: #6b7c8f;
+  --neutral-600: #526174;
+  --neutral-900: #172435;
+  --blue-50: #f0f6ff;
+  --blue-100: #d6e4fc;
+  --blue-400: #4d8af4;
+  --blue-500: #1b69f1;
+  --blue-600: #1759cd;
+  --blue-800: #0f3a85;
+  --red-50: #fdedef;
+  --red-500: #e41c34;
+  --green-600: #00944e;
+
+  /* 명세에 적힌 예외 색 (스타일 없음) */
+  --x-success-bg: #e6f4ed;
+  --x-success-bg-2: #e9f7ef;
+  --x-warning-bg: #fff3d6;
+  --x-warning-fg: #8a5a00;
+  --x-drag-handle-selected: #9fbdf5;
+  --x-photo-chip-hover: #e3edfe;
+  --x-danger-text: #e5484d;
+  --x-scrim: rgba(15, 23, 38, 0.4);
+  --x-row-hover: #f6f7f9;
+  --x-badge-active-bg: #eaf1fe;
+  --x-badge-inactive-bg: #f1f3f6;
+  --x-badge-inactive-fg: #6f7380;
+  --x-menu-border: #eceef2;
+
+  /* Effect styles */
+  --shadow-card: 0 4px 12px rgba(20, 23, 26, 0.1);
+  --shadow-dropdown: 0 8px 24px rgba(20, 26, 38, 0.12);
+  --shadow-preview: 0 8px 24px rgba(20, 26, 38, 0.14);
+  --shadow-modal: 0 16px 48px rgba(20, 26, 38, 0.2);
+  --shadow-small: 0 1px 3px rgba(20, 26, 38, 0.08);
+  --shadow-tooltip: 0 4px 12px rgba(20, 26, 38, 0.12);
+  --focus-ring: 0 0 5px 1px rgba(27, 105, 241, 0.18);
+
+  /* Spacing / radius variables */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --radius-6: 6px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-20: 20px;
+  --radius-999: 999px;
+
+  --font-admin: 'Pretendard', 'Pretendard Variable', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
+/* 관리자시스템/* 텍스트 스타일 (자간 0, 줄 간격 %) */
+.t-display-40-bold { font: 700 40px/1.2 var(--font-admin); }
+.t-heading-24-bold { font: 700 24px/1.3 var(--font-admin); }
+.t-heading-20-bold { font: 700 20px/1.3 var(--font-admin); }
+.t-heading-18-bold { font: 700 18px/1.4 var(--font-admin); }
+.t-title-16-bold { font: 700 16px/1.4 var(--font-admin); }
+.t-title-16-semibold { font: 600 16px/1.4 var(--font-admin); }
+.t-title-15-bold { font: 700 15px/1.4 var(--font-admin); }
+.t-title-15-medium { font: 500 15px/1.4 var(--font-admin); }
+.t-body-14-bold { font: 700 14px/1.4 var(--font-admin); }
+.t-body-14-medium { font: 500 14px/1.4 var(--font-admin); }
+.t-body-14-regular { font: 400 14px/1.4 var(--font-admin); }
+.t-body-13-bold { font: 700 13px/1.4 var(--font-admin); }
+.t-body-13-semibold { font: 600 13px/1.4 var(--font-admin); }
+.t-body-13-medium { font: 500 13px/1.4 var(--font-admin); }
+.t-body-13-regular { font: 400 13px/1.4 var(--font-admin); }
+.t-label-12-bold { font: 700 12px/1.4 var(--font-admin); }
+.t-label-12-medium { font: 500 12px/1.4 var(--font-admin); }
+.t-label-12-regular { font: 400 12px/1.4 var(--font-admin); }
+.t-caption-11-bold { font: 700 11px/1.4 var(--font-admin); }
+.t-caption-11-medium { font: 500 11px/1.4 var(--font-admin); }
+.t-caption-11-regular { font: 400 11px/1.4 var(--font-admin); }

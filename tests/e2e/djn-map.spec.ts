@@ -6,7 +6,7 @@ async function clickMap(page: Page, x: number, y: number) {
 }
 
 test('처음 열면 대전역 3층 지도와 축척이 들어 있고 바로 지점·구간을 만들 수 있다', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?editor=compat');
   await expect(page.getByRole('status').filter({ hasText: '이 브라우저에 저장됨' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: '역사' })).toHaveValue('DJN');
   await expect(page.getByLabel('층과 구간')).toContainText('DJN-F003');
@@ -17,6 +17,7 @@ test('처음 열면 대전역 3층 지도와 축척이 들어 있고 바로 지�
   await clickMap(page, 175, 300);
   await clickMap(page, 475, 300);
   await page.getByRole('button', { name: '구간 잇기 (E)' }).click();
+  await page.getByLabel('반대 방향도 만들기').check();
   await page.locator('[data-node-id="DJN-N001"]').click();
   await page.locator('[data-node-id="DJN-N002"]').click();
   await page.keyboard.press('Escape');
@@ -31,7 +32,7 @@ test('처음 열면 대전역 3층 지도와 축척이 들어 있고 바로 지�
 });
 
 test('지점 패널에서 가는 방향별로 사진을 넣고 바꿀 수 있다', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?editor=compat');
   await expect(page.getByRole('combobox', { name: '역사' })).toHaveValue('DJN');
   await page.getByRole('button', { name: '지점 추가 (N)' }).click();
   await clickMap(page, 175, 300);
@@ -43,6 +44,7 @@ test('지점 패널에서 가는 방향별로 사진을 넣고 바꿀 수 있다
   await expect(page.getByLabel('이 지점에서 출발하는 구간 사진')).toContainText('먼저 「구간 잇기」');
 
   await page.getByRole('button', { name: '구간 잇기 (E)' }).click();
+  await page.getByLabel('반대 방향도 만들기').check();
   await page.locator('[data-node-id="DJN-N001"]').click();
   await page.locator('[data-node-id="DJN-N002"]').click();
   await page.locator('[data-node-id="DJN-N003"]').click();
