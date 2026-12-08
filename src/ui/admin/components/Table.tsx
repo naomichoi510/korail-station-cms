@@ -171,7 +171,7 @@ export function TableEmpty({ icon, title, description }: { icon: ReactNode; titl
   return (
     <div className="table-empty">
       <div className="table-empty__icon">{icon}</div>
-      <p className="table-empty__title t-title-15-bold">{title}</p>
+      <p className="table-empty__title t-body-13-bold">{title}</p>
       <p className="table-empty__desc t-label-12-regular">{description}</p>
     </div>
   );

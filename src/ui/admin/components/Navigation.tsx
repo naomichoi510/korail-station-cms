@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import logoUrl from '../assets/korail-logo.svg';
 import { IconCheckCircle14, IconChevronDown14, IconPlus14 } from '../icons';
 import { Button } from './Button';
@@ -47,7 +47,7 @@ export function NavItem({ icon, label, open = false, active = false, expandable 
     <button type="button" className={`nav-item t-body-13-medium${open ? ' nav-item--open' : ''}${active ? ' nav-item--active' : ''}`} aria-expanded={expandable ? open : undefined} aria-current={active ? 'page' : undefined} onClick={onClick}>
       {icon}
       <span className="nav-item__label">{label}</span>
-      {expandable && <IconChevronDown14 style={{ transform: open ? 'none' : 'rotate(-90deg)' }} />}
+      {expandable && <IconChevronDown14 />}
     </button>
   );
 }
@@ -95,5 +95,79 @@ export function PageTitle({ title, count, code }: { title: string; count?: numbe
       {count !== undefined && <span className="page-title__count t-label-12-bold">{count}</span>}
       {code && <span className="page-title__code t-label-12-regular">{code}</span>}
     </div>
+  );
+}
+
+/** Figma `Menu Item` — 제목 + 설명 (Tone=Danger는 빨간 글자) */
+export function MenuItem({ title, description, danger = false, onClick }: { title: string; description?: string; danger?: boolean; onClick: () => void }) {
+  return (
+    <li>
+      <button type="button" role="menuitem" className={`menu-item${danger ? ' menu-item--danger' : ''}`} onClick={onClick}>
+        <span className="menu-item__title t-body-13-bold">{title}</span>
+        {description && <span className="menu-item__desc t-caption-11-regular">{description}</span>}
+      </button>
+    </li>
+  );
+}
+
+/** 사이드바 `+ 추가` 아래로 뜨는 메뉴 (바깥 클릭·Esc로 닫힘) */
+export function CategoryAddMenu({ label, open, onOpenChange, children }: { label: string; open: boolean; onOpenChange: (v: boolean) => void; children: ReactNode }) {
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onOpenChange(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onOpenChange(false);
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onOpenChange]);
+  return (
+    <li className="category-add-wrap" ref={ref}>
+      <button type="button" className="category-add t-label-12-medium" aria-haspopup="menu" aria-expanded={open} onClick={() => onOpenChange(!open)}>
+        <IconPlus14 />
+        {label}
+      </button>
+      {open && (
+        <ul className="menu" role="menu" aria-label="어떤 교통수단인가요?">
+          {/* 명세의 메뉴 제목 "어떤 교통수단인가요?"는 Figma 화면(558:7539)에 없어 화면에는 표시하지 않고 접근성 이름으로만 둡니다. */}
+          {children}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** 새 분류 이름 입력 (텍스트 전체 선택, Enter 확정, Esc 취소) */
+export function CategoryNameInput({ initial, onSubmit, onCancel }: { initial: string; onSubmit: (name: string) => void; onCancel: () => void }) {
+  const [v, setV] = useState(initial);
+  const done = useRef(false);
+  const finish = (fn: () => void) => {
+    if (done.current) return;
+    done.current = true;
+    fn();
+  };
+  return (
+    <li>
+      <div className="category-item category-item--adding category-item--selected t-body-13-medium">
+        <span className="category-item__handle" aria-hidden="true">⋮⋮</span>
+        <input
+          className="category-item__input"
+          aria-label="새 분류 이름"
+          value={v}
+          autoFocus
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setV(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && v.trim()) finish(() => onSubmit(v.trim()));
+            if (e.key === 'Escape') finish(onCancel);
+          }}
+          onBlur={() => finish(() => (v.trim() ? onSubmit(v.trim()) : onCancel()))}
+        />
+        <span className="category-item__count t-label-12-medium">0</span>
+      </div>
+    </li>
   );
 }
