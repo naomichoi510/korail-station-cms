@@ -45,7 +45,7 @@ export function AdminShell(p: AdminShellProps) {
               {p.facilityCategories.map((c) => (
                 <CategoryItem key={c.id} name={c.name} count={c.count} selected={p.menu === 'facilities' && c.id === p.selectedCategoryId} onClick={() => p.onCategory(c.id)} />
               ))}
-              <CategoryAdd label="분류 추가" onClick={p.onAddFacilityCategory} />
+              <CategoryAdd label="추가" onClick={p.onAddFacilityCategory} />
             </ul>
           )}
         </SubNav>
