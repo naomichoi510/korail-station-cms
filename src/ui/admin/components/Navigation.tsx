@@ -14,13 +14,21 @@ export function SaveState({ label, error = false }: { label: string; error?: boo
 }
 
 /** Figma `Top Bar` — 로고 + 제목 / (저장 안 된 변경 N건) 저장 상태 · 저장 · 백업 */
-export function TopBar({ saveLabel, saveError = false, unsavedCount, onSave, onBackup }: { saveLabel: string; saveError?: boolean; unsavedCount: number; onSave: () => void; onBackup: () => void }) {
+export function TopBar({ saveLabel, saveError = false, unsavedCount, onSave, onBackup, onHome }: { saveLabel: string; saveError?: boolean; unsavedCount: number; onSave: () => void; onBackup: () => void; onHome?: () => void }) {
   return (
     <header className="top-bar">
-      <div className="top-bar__brand">
-        <img src={logoUrl} alt="KORAIL" />
-        <span className="top-bar__title">길안내 관리자 시스템</span>
-      </div>
+      {onHome ? (
+        // 로고를 누르면 첫 화면(기본정보)으로
+        <button type="button" className="top-bar__brand top-bar__brand--link" aria-label="기본정보로 가기" onClick={onHome}>
+          <img src={logoUrl} alt="KORAIL" />
+          <span className="top-bar__title">길안내 관리자 시스템</span>
+        </button>
+      ) : (
+        <div className="top-bar__brand">
+          <img src={logoUrl} alt="KORAIL" />
+          <span className="top-bar__title">길안내 관리자 시스템</span>
+        </div>
+      )}
       <div className="top-bar__actions">
         {unsavedCount > 0 && (
           <span className="unsaved-badge t-label-12-bold">

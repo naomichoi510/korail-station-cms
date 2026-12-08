@@ -37,6 +37,8 @@ export interface AdminShellProps {
   unsavedCount: number;
   onSave: () => void;
   onBackup: () => void;
+  /** 로고를 누르면 기본정보로 */
+  onHome?: () => void;
   /** 지도 편집 화면처럼 왼쪽 메뉴 없이 본문이 화면을 꽉 채울 때 (Figma 558:7599) */
   fullBleed?: boolean;
   children: ReactNode;
@@ -63,7 +65,7 @@ export function AdminShell(p: AdminShellProps) {
   );
   return (
     <div className="adm adm-page">
-      <TopBar saveLabel={p.saveLabel} saveError={p.saveError ?? false} unsavedCount={p.unsavedCount} onSave={p.onSave} onBackup={p.onBackup} />
+      <TopBar saveLabel={p.saveLabel} saveError={p.saveError ?? false} unsavedCount={p.unsavedCount} onSave={p.onSave} onBackup={p.onBackup} {...(p.onHome ? { onHome: p.onHome } : {})} />
       {p.fullBleed ? (
         <main className="adm-full">{p.children}</main>
       ) : (

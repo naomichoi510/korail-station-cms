@@ -232,8 +232,8 @@ export function RouteMap(p: RouteMapProps) {
                 drawn.add(rev.id);
                 return (
                   <g key={edge.id} className={sel ? 'route-edge is-selected' : 'route-edge'}>
-                    <EdgeLine pts={pts} offset={-1.5} id={edge.id} selected={edge.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.46} />
-                    <EdgeLine pts={pts} offset={1.5} id={rev.id} selected={rev.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.54} reverse />
+                    <EdgeLine pts={pts} offset={-2.6} id={edge.id} selected={edge.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.46} />
+                    <EdgeLine pts={pts} offset={2.6} id={rev.id} selected={rev.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.54} reverse />
                   </g>
                 );
               }

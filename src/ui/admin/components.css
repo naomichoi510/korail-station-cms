@@ -488,3 +488,7 @@
 .inspector__sec > .btn { width: 100%; }
 .path-row__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inspector__sec h3 .form-field__req { margin-left: -6px; }
+.top-bar__brand--link { cursor: pointer; border-radius: var(--radius-8); }
+.top-bar__brand--link:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 4px; }
+.connect-direction { width: 220px; background: var(--neutral-0); box-shadow: var(--shadow-card); }
+.connect-direction .segment.is-on { background: var(--blue-50); color: var(--blue-600); box-shadow: none; }

@@ -24,6 +24,8 @@ import { initialWorkspaces } from '../../workspace/workspaces';
 import { useAssetUrls } from '../../workspace/useAssetUrls';
 import { testAssetUrl } from '../../../data/testStation';
 import type { StationWorkspace } from '../../../domain/editor/state';
+import { addFloorWithMap, setFloorScale } from '../../../domain/editor/commands';
+import { useObjectUrl } from '../../workspace/useObjectUrl';
 import djn3f from '../../../data/stations/djn-3f.svg?raw';
 import testFloor from '../../../../contract/v1.1/assets/TEST-A001.svg?raw';
 
@@ -276,11 +278,13 @@ function Preview() {
   const [routeWs, setRouteWs] = useState<StationWorkspace>(() => initialWorkspaces().stations.values().next().value!);
   const [routeFloor, setRouteFloor] = useState(() => routeWs.draft.data.floors[0]!.id);
   const routePhotos = useAssetUrls(routeWs);
-  const routeMapUrl = (() => {
+  const routeMapAsset = (() => {
     const f = routeWs.draft.data.floors.find((x) => x.id === routeFloor);
-    const a = f?.mapAssetId ? routeWs.draft.data.assets.find((x) => x.id === f.mapAssetId) : undefined;
-    return a ? testAssetUrl(a.path) : null;
+    return f?.mapAssetId ? routeWs.draft.data.assets.find((x) => x.id === f.mapAssetId) : undefined;
   })();
+  // 새로 추가한 층은 작업본의 파일(Blob), TEST 층은 계약 패키지 자산
+  const routeMapBlobUrl = useObjectUrl(routeMapAsset ? routeWs.files.get(routeMapAsset.path) : null);
+  const routeMapUrl = routeMapBlobUrl ?? (routeMapAsset ? testAssetUrl(routeMapAsset.path) : null);
   const urlOf = (f: PreviewFloor) => {
     let u = floorUrls.get(f.id);
     if (!u) floorUrls.set(f.id, (u = svgUrl(f.svgText)));
@@ -465,6 +469,13 @@ function Preview() {
       unsavedCount={changed.size}
       onSave={() => (setChanged(new Set()), setSavedAt(new Date()))}
       onBackup={() => undefined}
+      onHome={() => {
+        setMenu('home');
+        setNotice(null);
+        setMapView(null);
+        setRouteOpen(false);
+        setFloorModal(false);
+      }}
       fullBleed={menu === 'home' && (routeOpen || (mapView !== null && mapView !== 'list'))}
     >
       {menu === 'home' && routeOpen ? (
@@ -478,7 +489,7 @@ function Preview() {
           onFloorChange={setRouteFloor}
           mapUrl={routeMapUrl}
           photoUrls={routePhotos}
-          onAddFloor={() => say('층 추가는 지도 편집기의 층 추가 창과 같아요. 미리보기에서는 지도 편집기에서 확인해 주세요.')}
+          onAddFloor={() => setFloorModal(true)}
           onFloorMenu={() => say('층 메뉴(수정·지도 교체·평면도 교체·삭제)는 지도 편집기와 같아요. 미리보기에서는 지도 편집기에서 확인해 주세요.')}
           onNotice={say}
         />
@@ -579,6 +590,23 @@ function Preview() {
         <FloorModal
           onCancel={() => setFloorModal(false)}
           onSubmit={(v) => {
+            if (routeOpen) {
+              // 길안내 편집에서 연 층 추가: 기존 addFloorWithMap(+ 축척이 있으면 setFloorScale)로 작업본에 바로 추가
+              const r = addFloorWithMap(routeWs, v.floorNumber, { ko: v.nameKo, en: v.nameEn }, v.map);
+              if (!r.ok) return r.message;
+              let next = r.value;
+              const added = next.draft.data.floors.find((f) => f.order === v.floorNumber);
+              if (v.scale && added) {
+                const sc = setFloorScale(next, added.id, v.scale.metersPerUnit, v.scale.evidence || null);
+                if (!sc.ok) return sc.message;
+                next = sc.value;
+              }
+              setRouteWs(next);
+              if (added) setRouteFloor(added.id);
+              markChanged(`floor:${added?.id ?? v.floorNumber}`);
+              setFloorModal(false);
+              return null;
+            }
             // 앱에서는 기존 addFloorWithMap + setFloorScale로 저장. 미리보기는 목록에만 추가
             const id = `DJN-F${String(v.floorNumber).padStart(3, '0')}`;
             if (floors.some((f) => f.id === id)) return `${v.floorNumber}층이 이미 있어요.`;

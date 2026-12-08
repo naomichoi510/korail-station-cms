@@ -70,6 +70,7 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
   const [nodeId, setNodeId] = useState<string | null>(null);
   const [edgeId, setEdgeId] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const [twoWay, setTwoWay] = useState(true);
   const [focus, setFocus] = useState<{ point: Point; key: number } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'node' | 'edge'; id: string } | null>(null);
 
@@ -109,8 +110,8 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
     if (mode === 'connect' && id) {
       if (!pending) return setPending(id);
       if (pending === id) return setPending(null);
-      // 길 잇기: 기존 addEdge를 그대로 씀. 양방향으로 만들고 종류는 보행로(구간 탭에서 바꿈)
-      run(addEdge(ws, pending, id, { kind: 'walkway', withReverse: true }), (v) => {
+      // 길 잇기: 기존 addEdge를 그대로 씀. 단방향/양방향은 도구 아래에서 고르고, 종류는 보행로로 시작(구간 탭에서 바꿈)
+      run(addEdge(ws, pending, id, { kind: 'walkway', withReverse: twoWay }), (v) => {
         p.onWorkspace(v.ws);
         setPending(null);
         selectEdge(v.edgeIds[0] ?? null);
@@ -257,13 +258,27 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
             ))}
           </ul>
         )}
+        {mode === 'connect' && (
+          <div className="segmented connect-direction" role="radiogroup" aria-label="잇는 방향">
+            {(
+              [
+                [false, '단방향 →'],
+                [true, '양방향 ⇄'],
+              ] as const
+            ).map(([v, label]) => (
+              <button key={label} type="button" role="radio" aria-checked={twoWay === v} className={twoWay === v ? 'segment is-on' : 'segment'} onClick={() => setTwoWay(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {mode !== 'select' && !typeMenu && (
           <p className="map-hint t-label-12-medium" role="status">
             {mode === 'addNode'
               ? `지도를 누르면 ${NODE_TYPES.find((t) => t.type === addType)!.title} 지점이 생겨요.`
               : pending
-                ? `${name(pending)}에서 이어질 지점을 누르세요.`
-                : '이을 지점 두 개를 차례로 누르세요.'}
+                ? `${name(pending)}에서 ${twoWay ? '양방향으로 ' : ''}이어질 지점을 누르세요.`
+                : `이을 지점 두 개를 차례로 누르세요. ${twoWay ? '양방향' : '처음 누른 지점 → 두 번째 지점 한 방향'}으로 이어요.`}
           </p>
         )}
       </div>
@@ -561,6 +576,32 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
                 <span className="endpoint__id t-label-12-regular">{edge.toNodeId}</span>
                 <IconChevronRight14 />
               </button>
+            </Prop>
+            <Prop label="방향">
+              <div className="segmented segmented--s" role="radiogroup" aria-label="방향">
+                {(
+                  [
+                    [false, '단방향'],
+                    [true, '양방향'],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="radio"
+                    aria-checked={(edge.reverseEdgeId !== null) === v}
+                    className={(edge.reverseEdgeId !== null) === v ? 'segment is-on' : 'segment'}
+                    onClick={() => {
+                      if ((edge.reverseEdgeId !== null) === v) return;
+                      // 양방향 = 기존 addEdge로 반대 구간을 만듦(서로 자동 연결) · 단방향 = 기존 deleteEdge로 반대 구간 삭제
+                      if (v) p.onRun(addEdge(ws, edge.toNodeId, edge.fromNodeId, { kind: edge.kind, withReverse: false }), (r) => p.onWorkspace(r.ws));
+                      else p.onApply(deleteEdge(ws, edge.reverseEdgeId!));
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </Prop>
             <Prop label="구간 종류">
               <SelectBox
