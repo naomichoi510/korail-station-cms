@@ -235,15 +235,19 @@ describe('CMS 실역사 저장 및 게시 계약', () => {
     for (const path of [publicPath(rev, 'package'), publicPath(rev, 'media-review'), publicPath(rev, 'approval')]) {
       expect((await h.call(path, 'GET', undefined, undefined, { role: 'none' })).status).toBe(404);
     }
-    expect(await h.call(publicPath(rev, 'control')).then(r => r.json())).toEqual({ status: 'fresh', closedEdgeIds: [draft.data.edges[0]!.id] });
+    const control = await h.call(publicPath(rev, 'control')).then(r => r.json());
+    expect(control).toEqual({ status: 'fresh', closedEdgeIds: [draft.data.edges[0]!.id] });
     h.setNow('2026-12-09T03:00:00.000Z');
     expect(await h.call(publicPath(rev, 'control')).then(r => r.json())).toEqual({ status: 'unavailable' });
     if (checked.ok) {
       const dataset = checked.value.dataset;
-      const navigation = findRoute(dataset, { stationId: 'LAB', publicationVersion: rev,
-        origin: { kind: 'qr', qrId: dataset.data.qrLocations[0]!.id }, destinationId: dataset.data.destinations[0]!.id, profile: 'shortest',
-      }, { purpose: 'operational', publicationTrusted: true, engineVersion: dataset.engineVersion, closure: { status: 'unavailable' } });
-      expect(navigation).toMatchObject({ ok: false, error: { code: 'closure-status-unavailable' } });
+      const query = { stationId: 'LAB', publicationVersion: rev, origin: { kind: 'qr' as const, qrId: 'LAB-QR001' },
+        destinationId: 'LAB-D001', profile: 'shortest' as const };
+      const routing = { purpose: 'operational', publicationTrusted: true, engineVersion: dataset.engineVersion } as const;
+      expect(findRoute(dataset, query, { ...routing, closure: { status: 'fresh', closedEdgeIds: [] } }).ok).toBe(true);
+      expect(findRoute(dataset, query, { ...routing, closure: control })).toMatchObject({ ok: false, error: { code: 'no-route' } });
+      expect(findRoute(dataset, query, { ...routing, closure: { status: 'unavailable' } }))
+        .toMatchObject({ ok: false, error: { code: 'closure-status-unavailable' } });
     }
     h.setNow('2026-12-09T05:00:00.000Z');
     expect((await h.call(publicPath(rev, 'assets/LAB-A101'))).status).toBe(404);
@@ -275,6 +279,44 @@ describe('CMS 실역사 저장 및 게시 계약', () => {
     expect((await h.call(act(first, 'media-review'), 'PUT', { revoke: true, evidenceRef: 'LAB-withdrawn' }, mediaReceipt.etag)).status).toBe(200);
     expect((await h.call(visitor + 'current')).status).toBe(404);
     expect((await h.call(publicPath(first, 'assets/LAB-A101'))).status).toBe(404);
+  });
+
+  it('게시 revision의 통행 변경과 철회만 로그인 없는 조회에 반영합니다', async () => {
+    const h = setup();
+    const { draft, zip } = fixture();
+    const revision = await save(h, zip);
+    await confirm(h, revision, draft);
+    expect((await h.call(act(revision, 'publish'), 'POST', approval(revision, null))).status).toBe(201);
+
+    const readControl = (rev: string) => h.call(publicPath(rev, 'control'), 'GET', undefined, undefined,
+      { role: 'none', origin: visitorOrigin });
+    const initial = await readControl(revision);
+    expect(initial.headers.get('Cache-Control')).toBe('no-store');
+    expect(await initial.json()).toEqual({ status: 'fresh', closedEdgeIds: [draft.data.edges[0]!.id] });
+
+    const checkPath = act(revision, 'control-review');
+    const { etag } = await h.call(checkPath).then(r => r.json()) as { etag: string };
+    const updated = fieldCheck(draft);
+    const restricted = updated.edges[1]!;
+    updated.edges = updated.edges.map(edge => ({ ...edge, status: edge.id === restricted.id ? 'closed' : 'open' }));
+    expect((await h.call(checkPath, 'PUT', updated, etag, { role: 'none' })).status).toBe(401);
+    expect((await h.call(checkPath, 'PUT', updated, etag, { role: 'editor' })).status).toBe(403);
+    const changed = await h.call(checkPath, 'PUT', updated, etag);
+    expect(changed.status).toBe(200);
+    expect(await readControl(revision).then(r => r.json())).toEqual({ status: 'fresh', closedEdgeIds: [restricted.id] });
+
+    const next = fixture(d => { d.revision = 'LAB-unpublished-control'; });
+    const nextRevision = await save(h, next.zip, revision);
+    await confirm(h, nextRevision, next.draft);
+    expect((await readControl(nextRevision)).status).toBe(404);
+
+    const revoked = { revoke: true, evidenceRef: 'LAB-control-withdrawn' };
+    expect((await h.call(checkPath, 'PUT', revoked, etag)).status).toBe(409);
+    const { etag: newEtag } = await changed.json() as { etag: string };
+    expect((await h.call(checkPath, 'PUT', revoked, newEtag)).status).toBe(200);
+    expect(await readControl(revision).then(r => r.json())).toEqual({ status: 'unavailable' });
+    expect(await h.call(visitor + 'current', 'GET', undefined, undefined, { role: 'none' }).then(r => r.json()))
+      .toMatchObject({ revision });
   });
 
   it('재사용한 Access 검증기는 실제 서명·audience·역 권한을 확인합니다', async () => {
