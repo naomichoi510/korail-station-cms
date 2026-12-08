@@ -5,6 +5,8 @@ import { attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt } from 
 import type { CommandResult, StationWorkspace } from '../../../domain/editor/state';
 import { browserDecode, inspectRasterFile } from '../../../exchange/rasterFile';
 import { EDGE_KIND_LABELS } from '../../panels/EdgeEditor';
+import { LocalizedInput } from '../../panels/LocalizedInput';
+import { CoordForm } from '../../panels/NodeEditor';
 import { PhotoPanel } from '../../panels/PhotoPanel';
 import { guideMissing } from '../../../domain/guideStatus';
 import { Button } from '../components/Button';
@@ -443,6 +445,12 @@ function NodeInspector(p: InspectorBase & { node: StationNode; onSelectEdge: (id
             }))} />
             {title}
           </label>)}
+          <label className="check">
+            <input type="checkbox" checked={node.roles.includes('landmark')} onChange={e => p.onApply(updateNode(ws, node.id, {
+              roles: e.target.checked ? [...node.roles, 'landmark'] : node.roles.filter(role => role !== 'landmark'),
+            }))} />
+            랜드마크
+          </label>
           {node.roles.includes('connector') && (
             <div className="inspector__inline">
               <SelectBox
@@ -470,6 +478,10 @@ function NodeInspector(p: InspectorBase & { node: StationNode; onSelectEdge: (id
             </div>
           )}
         </section>
+        <details className="inspector__sec live-controls">
+          <summary>좌표 직접 입력</summary>
+          <CoordForm key={`${node.point.x},${node.point.y}`} point={node.point} onMove={point => p.onApply(moveNode(ws, node.id, point))} />
+        </details>
         <section className="inspector__sec">
           <h3 className="t-title-15-bold">
             연결된 길 <span className="badge-count">{linked.length}</span>
@@ -636,6 +648,10 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
                 <button type="button" className="link-add t-label-12-medium" onClick={addMidpoint}>
                   + 추가
                 </button>
+                {mids > 0 && <Button size="s" variant="secondary"
+                  onClick={() => p.onApply(setEdgeMidpoints(ws, edge.id, edge.geometry.slice(1, -2)))}>
+                  마지막 삭제
+                </Button>}
               </span>
             </Prop>
           </dl>
@@ -658,6 +674,12 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
               <CommitInput aria-label="촬영 요구" value={edge.guide.requiredPhoto} onCommit={requiredPhoto => p.onApply(updateEdgeGuideText(ws, edge.id, { requiredPhoto }))} />
               <CommitInput aria-label="안내 문구 한국어" value={edge.guide.instruction.ko} placeholder="예: 대합실에서 맞이방 쪽 통로에서 오른쪽으로 가주세요." onCommit={(ko) => setInstruction({ ko })} />
               <CommitInput aria-label="안내 문구 영어" value={edge.guide.instruction.en} placeholder="e.g. Corridor toward the concourse" onCommit={(en) => setInstruction({ en })} />
+              <div className="live-controls">
+                <LocalizedInput label="랜드마크 (선택)" value={edge.guide.landmark ?? { ko: '', en: '' }}
+                  onCommit={landmark => p.onApply(updateEdgeGuideText(ws, edge.id, {
+                    landmark: landmark.ko || landmark.en ? landmark : null,
+                  }))} />
+              </div>
             </section>
           </>
         )}

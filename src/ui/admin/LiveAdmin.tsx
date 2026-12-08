@@ -5,15 +5,16 @@ import { draftProblems } from '../../exchange/stationZip';
 import { asciiCompare } from '../../lib/ascii';
 import type { SaveStatus } from '../workspace/usePersistence';
 import { CategoryItem, NavItem, PageTitle, SubNav, TopBar } from './components/Navigation';
+import { Button } from './components/Button';
 import { RecordReviews } from './RecordReviews';
 import { confirmFloorDeletion, LiveFloorDialog, LiveFloors, type FloorAction, type FloorDialog } from './LiveFloors';
 import { LiveMap } from './LiveMap';
 import { LiveMenuList, stationMenuGroups, stationMenus, type StationMenuGroup } from './LiveMenuList';
-import { BilingualFields, LiveRecords } from './LiveRecords';
+import { BilingualFields, LiveLinkedRecords, LiveQrRecords } from './LiveRecords';
 import { HomeScreen } from './screens/HomeScreen';
 import { RouteEditScreen } from './screens/RouteEditScreen';
 import { floorOfNode } from './data/facilityView';
-import { IconEye22, IconFlag, IconInfo, IconLayers22, IconRoute, IconStar } from './icons';
+import { IconFlag, IconInfo, IconStar } from './icons';
 import './tokens.css';
 import './components.css';
 import './live.css';
@@ -28,7 +29,7 @@ export function saveStatusLabel(status: SaveStatus): string {
   }
 }
 
-type Panel = 'home' | 'floors' | 'map' | 'route' | 'records' | 'backup' | StationMenuGroup;
+type Panel = 'home' | 'floors' | 'map' | 'route' | 'qr' | 'backup' | 'allRecords' | StationMenuGroup;
 
 interface Props {
   ws: StationWorkspace;
@@ -36,6 +37,7 @@ interface Props {
   onSelect: (id: string) => void;
   onCreate: (id: string, ko: string, en: string) => string | null;
   onCompatibility: () => void;
+  onPreview: () => void;
   onWorkspace: (ws: StationWorkspace) => boolean;
   status: SaveStatus;
   dirtyCount: number;
@@ -52,7 +54,6 @@ interface Props {
 export function LiveAdmin(p: Props) {
   const [panel, setPanel] = useState<Panel>('home');
   const [menuSelection, setMenuSelection] = useState<string | null>(null);
-  const [recordMenu, setRecordMenu] = useState<string | null>(null);
   const [floorDialog, setFloorDialog] = useState<FloorDialog | null>(null);
   const { ws } = p;
   const data = ws.draft.data;
@@ -76,12 +77,7 @@ export function LiveAdmin(p: Props) {
 
   function navigate(to: Panel) {
     setMenuSelection(null);
-    setRecordMenu(null);
     setPanel(to);
-  }
-  function openRecords(id?: string) {
-    setRecordMenu(id ?? null);
-    setPanel('records');
   }
   function openFloor(id: string) {
     p.onFloorChange(id);
@@ -95,7 +91,8 @@ export function LiveAdmin(p: Props) {
 
   return <div className={canvas ? 'adm adm-page live-admin live-admin--canvas' : 'adm adm-page live-admin'} data-testid="live-admin">
     <TopBar saveLabel={saveStatusLabel(p.status)} saveError={p.status.kind === 'error'} unsavedCount={p.dirtyCount}
-      onSave={p.onSave} onBackup={() => navigate('backup')} onHome={() => navigate('home')} />
+      onSave={p.onSave} onBackup={() => navigate('backup')} onHome={() => navigate('home')}
+      {...(view === 'floors' || view === 'map' || view === 'route' ? { onBack: () => navigate('home') } : {})} />
     {p.notice && <div className="live-announcements">{p.notice}</div>}
     <div className={canvas ? 'live-body live-body--canvas' : 'adm-body live-body'}>
       {!canvas && <SubNav label="관리자 화면">
@@ -109,16 +106,18 @@ export function LiveAdmin(p: Props) {
           </ul>}
         </div>)}
         <hr className="live-nav-divider" />
-        <NavItem icon={<IconLayers22 width={16} height={16} />} label="층·지도" active={view === 'floors' || view === 'map'} onClick={() => navigate('floors')} disabled={!liveStation} />
-        <NavItem icon={<IconRoute />} label="길안내 편집" active={view === 'route'} onClick={() => navigate('route')} disabled={!liveStation} />
-        <NavItem icon={<IconFlag />} label="QR·목적지·메뉴" active={view === 'records'} onClick={() => openRecords()} disabled={!liveStation} />
-        <NavItem icon={<IconStar />} label="백업·클라우드" active={view === 'backup'} onClick={() => navigate('backup')} disabled={!liveStation} />
-        <NavItem icon={<IconEye22 width={16} height={16} />} label="호환 편집 열기" onClick={p.onCompatibility} disabled={!liveStation} />
+        <NavItem icon={<IconFlag />} label="QR 관리" active={view === 'qr'} onClick={() => navigate('qr')} disabled={!liveStation} />
+        <NavItem icon={<IconStar />} label="백업·클라우드" active={view === 'backup' || view === 'allRecords'} onClick={() => navigate('backup')} disabled={!liveStation} />
         {draft}
       </SubNav>}
       <main className={canvas ? 'live-main live-main--canvas' : 'adm-main live-main'} key={`${station.id}:${view}`}>
       {view === 'home' && <HomeScreen stations={stations} stationId={liveStation ? station.id : ''} onStationChange={p.onSelect} onCreateStation={p.onCreate}
-          onShortcut={to => { if (liveStation) navigate(to === 'map' ? 'floors' : 'route'); }}
+          previewEnabled={liveStation}
+          onShortcut={to => {
+            if (!liveStation) return;
+            if (to === 'preview') p.onPreview();
+            else navigate(to === 'map' ? 'floors' : 'route');
+          }}
           operatingInfo={liveStation ? [
             { label: '운영시간 한국어', value: station.operatingHours?.ko ?? '' },
             { label: '운영시간 영어', value: station.operatingHours?.en ?? '' },
@@ -145,8 +144,8 @@ export function LiveAdmin(p: Props) {
               <button type="submit">역 이름 적용</button>
             </form>
           </details>} />}
-      {group && <LiveMenuList key={`${group.id}:${menuSelection ?? ''}`} group={group.id} entries={entries} data={data}
-        selectedId={menuSelection} onEdit={openRecords} />}
+      {group && <LiveMenuList key={`${group.id}:${menuSelection ?? ''}`} group={group.id} entries={entries} ws={ws}
+        selectedId={menuSelection} apply={apply} />}
       {view === 'floors' && <LiveFloors ws={ws} onOpen={openFloor} onManage={manageFloor} onAdd={addFloor} assetUrls={p.assetUrls} />}
       {view === 'map' && !floor && <LiveFloors ws={ws} onOpen={openFloor} onManage={manageFloor} onAdd={addFloor} assetUrls={p.assetUrls} />}
       {view === 'map' && floor && <LiveMap floor={floor} floors={data.floors} mapUrl={p.mapUrl} onSelect={p.onFloorChange}
@@ -158,15 +157,30 @@ export function LiveAdmin(p: Props) {
         onNotice={p.onError} />
         : <div className="stack live-form live-controls"><p>길안내 편집에 사용할 층과 평면도를 먼저 등록하세요.</p>
           <button type="button" onClick={() => navigate('floors')}>층·지도 열기</button></div>)}
-      {view === 'records' && <>
-        <div className="adm-main-head"><PageTitle title="QR·목적지·메뉴" /></div>
-        <LiveRecords ws={ws} apply={apply} menuId={recordMenu} />
+      {view === 'qr' && <>
+        <div className="adm-main-head"><PageTitle title="QR 관리" /></div>
+        <LiveQrRecords ws={ws} apply={apply} />
+      </>}
+      {view === 'allRecords' && <>
+        <div className="adm-main-head live-record-heading">
+          <PageTitle title="전체 목적지·메뉴" />
+          <Button size="s" variant="secondary" onClick={() => navigate('backup')}>백업·클라우드로 돌아가기</Button>
+        </div>
+        <LiveLinkedRecords ws={ws} apply={apply} />
       </>}
       {view === 'backup' && <>
         <div className="adm-main-head"><PageTitle title="백업·클라우드" /></div>
         <div className="live-columns live-backup live-controls">
         {p.exchange}
         <RecordReviews key={station.id} ws={ws} apply={apply} />
+        <section className="stack" aria-label="고급 편집">
+          <h2>고급 편집</h2>
+          <p>미연결 목적지와 분류 밖 메뉴를 전체 목록에서 확인할 수 있습니다.</p>
+          <div className="row">
+            <Button size="s" variant="secondary" onClick={() => navigate('allRecords')}>전체 목적지·메뉴</Button>
+            <Button size="s" variant="secondary" onClick={p.onCompatibility}>호환 편집 열기</Button>
+          </div>
+        </section>
         <section className="stack" aria-label="초안 구조 검사">
           <h2>초안 구조 검사</h2>
           <p>경로 엔진 검증, 현장 확인 및 운영 게시는 별도입니다.</p>

@@ -1,8 +1,8 @@
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Category, Destination, LocalizedText, NavigationEntry, NodeRole, QrLocation } from '../../contract';
 import { deleteCategory, deleteDestination, deleteNavigationEntry, deleteQr, saveCategory, saveDestination, saveDestinationMenu, saveQr } from '../../domain/editor/commands';
 import { missingLocalizedText, missingLocationText } from '../../domain/editor/requiredLocationText';
-import type { CommandResult, Data, StationWorkspace } from '../../domain/editor/state';
+import { fail, type CommandResult, type Data, type StationWorkspace } from '../../domain/editor/state';
 import { Button } from './components/Button';
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? '');
@@ -76,50 +76,92 @@ function QrForm({ ws, apply, qr }: RecordProps & { qr?: QrLocation }) {
   </RecordForm>;
 }
 
-function DestinationForm({ ws, apply, destination }: RecordProps & { destination?: Destination }) {
+function DestinationForm({ ws, apply, destination, menus, onCreate }: RecordProps & {
+  destination?: Destination; menus?: readonly NavigationEntry[]; onCreate?: (id: string) => void;
+}) {
   return <RecordForm title={destination?.id ?? '새 목적지'} {...(destination ? { onDelete: () => apply(deleteDestination(ws, destination.id)) } : {})}
-    onSave={(f) => apply(saveDestination(ws, destination?.id ?? null, {
-      nodeId: field(f, 'node'), name: localized(f, 'name'), description: localized(f, 'description'),
-      platformNumber: field(f, 'number') ? Number(field(f, 'number')) : null,
-    }))}>
-    {destination && <RequiredInputNotice missing={missingLocationText(destination)} />}
+    onSave={(f) => {
+      const saved = saveDestination(ws, destination?.id ?? null, {
+        nodeId: field(f, 'node'), name: localized(f, 'name'), description: localized(f, 'description'),
+        platformNumber: field(f, 'number') ? Number(field(f, 'number')) : null,
+      });
+      if (destination || !saved.ok) return apply(saved);
+      // The domain command appends a newly issued destination. Attach it in the same workspace update.
+      const id = saved.value.draft.data.destinations.at(-1)!.id;
+      const menuId = field(f, 'menu');
+      let next: CommandResult = saved;
+      if (menuId) {
+        const menu = menus?.find(entry => entry.id === menuId);
+        if (!menu || menu.target.kind !== 'destinations') return apply(fail('연결할 목적지 메뉴를 다시 선택하세요.'));
+        next = saveDestinationMenu(saved.value, {
+          id: menu.id, categoryId: menu.categoryId, name: menu.name, legacyMobileDestinationId: menu.legacyMobileDestinationId,
+          destinationIds: [...menu.target.destinationIds, id],
+        }, true);
+      }
+      const applied = apply(next);
+      if (applied) onCreate?.(id);
+      return applied;
+    }}>
+    {destination && <>
+      <label>목적지 ID<input readOnly value={destination.id} /></label>
+      <RequiredInputNotice missing={missingLocationText(destination)} />
+    </>}
     <NodeSelect data={ws.draft.data} role="destination" {...(destination ? { value: destination.nodeId } : {})} />
     <BilingualFields name="name" label="목적지 이름" {...(destination ? { value: destination.name } : {})} />
     <BilingualFields name="description" label="목적지 설명" {...(destination ? { value: destination.description } : {})} />
     <label>현장 승강장 번호 (해당 시)<input type="number" name="number" min="1" step="1" defaultValue={destination?.platformNumber ?? ''} /></label>
+    {!destination && menus && <label>연결할 메뉴
+      <select name="menu" defaultValue="">
+        <option value="">나중에 연결</option>
+        {menus.flatMap(entry => entry.target.kind === 'destinations' ? [
+          <option key={entry.id} value={entry.id}>{entry.name.ko || entry.id} · {entry.id}</option>,
+        ] : [])}
+      </select>
+    </label>}
   </RecordForm>;
 }
 
-function CategoryForm({ ws, apply, category }: RecordProps & { category?: Category }) {
+function CategoryForm({ ws, apply, category, categoryId }: RecordProps & { category?: Category; categoryId?: string }) {
   return <RecordForm title={category?.id ?? '새 카테고리'} {...(category ? { onDelete: () => apply(deleteCategory(ws, category.id)) } : {})}
     onSave={(f) => apply(saveCategory(ws, category?.id ?? field(f, 'id'), localized(f, 'name'), Boolean(category)))}>
     {category && <RequiredInputNotice missing={missingLocalizedText(category.name, '카테고리 이름')} />}
-    <label>카테고리 ID<input name="id" required maxLength={64} readOnly={Boolean(category)} defaultValue={category?.id} /></label>
+    <label>카테고리 ID<input name="id" required maxLength={64} readOnly={Boolean(category || categoryId)} defaultValue={category?.id ?? categoryId} /></label>
     <BilingualFields name="name" label="카테고리 이름" {...(category ? { value: category.name } : {})} />
   </RecordForm>;
 }
 
-function MenuForm({ ws, apply, entry, highlighted = false }: RecordProps & { entry?: NavigationEntry; highlighted?: boolean }) {
+function MenuForm({ ws, apply, entry, highlighted = false, categoryId, onUnlink }: RecordProps & {
+  entry?: NavigationEntry; highlighted?: boolean; categoryId?: string; onUnlink?: (ids: readonly string[]) => void;
+}) {
   const data = ws.draft.data;
-  if (entry && entry.target.kind !== 'destinations') return <p>{entry.name.ko || entry.id} · 기존 {entry.target.kind} 메뉴</p>;
-  return <RecordForm title={entry?.id ?? '새 목적지 메뉴'} highlighted={highlighted} {...(entry ? { onDelete: () => apply(deleteNavigationEntry(ws, entry.id)) } : {})}
-    onSave={(f) => apply(saveDestinationMenu(ws, {
-      id: entry?.id ?? field(f, 'id'), categoryId: field(f, 'category'), name: localized(f, 'name'),
-      legacyMobileDestinationId: field(f, 'legacy') || null, destinationIds: f.getAll('destination').map(String),
-    }, Boolean(entry)))}>
+  const target = entry?.target;
+  if (entry && target && target.kind !== 'destinations') return <p>{entry.name.ko || entry.id} · 기존 {target.kind} 메뉴</p>;
+  const previouslyLinked = target?.kind === 'destinations' ? target.destinationIds : [];
+  return <RecordForm title={entry?.id ?? '새 목적지 메뉴'} highlighted={highlighted} {...(entry ? { onDelete: () => {
+    if (apply(deleteNavigationEntry(ws, entry.id))) onUnlink?.(previouslyLinked);
+  } } : {})}
+    onSave={(f) => {
+      const destinationIds = f.getAll('destination').map(String);
+      const applied = apply(saveDestinationMenu(ws, {
+        id: entry?.id ?? field(f, 'id'), categoryId: field(f, 'category'), name: localized(f, 'name'),
+        legacyMobileDestinationId: field(f, 'legacy') || null, destinationIds,
+      }, Boolean(entry)));
+      if (applied) onUnlink?.(previouslyLinked.filter(id => !destinationIds.includes(id)));
+      return applied;
+    }}>
     {entry && <RequiredInputNotice missing={[
       ...missingLocalizedText(entry.name, '메뉴 이름'),
       ...(entry.target.kind === 'destinations' && !entry.target.destinationIds.length ? ['연결할 목적지'] : []),
     ]} />}
     <label>메뉴 ID<input name="id" required maxLength={64} readOnly={Boolean(entry)} defaultValue={entry?.id} /></label>
-    <label>카테고리<select name="category" required defaultValue={entry?.categoryId ?? ''}><option value="">카테고리 선택</option>
-      {data.categories.map(c => <option key={c.id} value={c.id}>{c.name.ko || c.id} · {c.id}</option>)}
+    <label>카테고리<select name="category" required defaultValue={entry?.categoryId ?? categoryId ?? ''}><option value="">카테고리 선택</option>
+      {data.categories.filter(c => entry || !categoryId || c.id === categoryId).map(c => <option key={c.id} value={c.id}>{c.name.ko || c.id} · {c.id}</option>)}
     </select></label>
     <BilingualFields name="name" label="메뉴 이름" {...(entry ? { value: entry.name } : {})} />
     <fieldset><legend>연결할 목적지</legend>
       {data.destinations.length === 0 && <p>등록된 목적지가 없습니다.</p>}
       {data.destinations.map(d => <label className="check" key={d.id}>
-        <input type="checkbox" name="destination" value={d.id} defaultChecked={entry?.target.kind === 'destinations' && entry.target.destinationIds.includes(d.id)} />
+        <input type="checkbox" name="destination" value={d.id} defaultChecked={previouslyLinked.includes(d.id)} />
         {d.name.ko || d.id} · {d.id}
       </label>)}
     </fieldset>
@@ -128,13 +170,38 @@ function MenuForm({ ws, apply, entry, highlighted = false }: RecordProps & { ent
 }
 
 const recordSections = [
-  ['live-qr', 'QR'], ['live-destinations', '목적지'], ['live-categories', '카테고리'], ['live-menus', '모바일 메뉴'],
+  ['live-destinations', '목적지'], ['live-categories', '카테고리'], ['live-menus', '모바일 메뉴'],
 ] as const;
 
-export function LiveRecords({ ws, apply, menuId }: RecordProps & { menuId: string | null }) {
+export function LiveQrRecords(props: RecordProps) {
+  return <div className="live-records-panel">
+    <div className="live-records live-controls">
+      <section aria-label="QR 목록">
+        <h2>QR 목록 ({props.ws.draft.data.qrLocations.length})</h2>
+        <p>길안내에서 지점에 QR 역할을 지정한 뒤 여기서 실제 QR ID를 등록하세요. 한 지점에 여러 QR ID를 연결할 수 있습니다.</p>
+        <QrForm {...props} />
+        {props.ws.draft.data.qrLocations.map(qr => <QrForm key={qr.id} qr={qr} {...props} />)}
+      </section>
+    </div>
+  </div>;
+}
+
+export function LiveLinkedRecords({ ws, apply, menuId, scope }: RecordProps & {
+  menuId?: string | null;
+  scope?: { categoryId: string; entries: readonly NavigationEntry[]; hint: string };
+}) {
   const data = ws.draft.data;
   const props = { ws, apply };
   const panel = useRef<HTMLDivElement>(null);
+  const [recent, setRecent] = useState<readonly string[]>([]);
+  function keepAvailable(ids: readonly string[]) {
+    if (ids.length) setRecent(current => [...new Set([...current, ...ids])]);
+  }
+  const entries = scope?.entries ?? data.navigationEntries;
+  const connected = new Set(entries.flatMap(entry => entry.target.kind === 'destinations' ? entry.target.destinationIds : []));
+  const destinations = scope ? data.destinations.filter(d => connected.has(d.id) || recent.includes(d.id)) : data.destinations;
+  const categories = scope ? data.categories.filter(category => category.id === scope.categoryId) : data.categories;
+
   return <div className="live-records-panel">
     <nav className="live-record-links" aria-label="기록 섹션">
       {recordSections.map(([id, label]) => <Button key={id} size="s" variant="secondary" onClick={() => {
@@ -144,18 +211,26 @@ export function LiveRecords({ ws, apply, menuId }: RecordProps & { menuId: strin
       }}>{label}</Button>)}
     </nav>
     <div className="live-records live-controls" ref={panel}>
-    <section id="live-qr" aria-label="QR 관리" tabIndex={-1}><h2>QR</h2><p>같은 출발 지점에 서로 다른 QR ID를 등록할 수 있습니다. 게시하려면 각 QR의 한·영 이름과 위치 설명을 모두 입력하세요.</p>
-      <QrForm {...props} />{data.qrLocations.map(q => <QrForm key={q.id} qr={q} {...props} />)}
-    </section>
-    <section id="live-destinations" aria-label="목적지 관리" tabIndex={-1}><h2>목적지</h2>
-      <DestinationForm {...props} />{data.destinations.map(d => <DestinationForm key={d.id} destination={d} {...props} />)}
-    </section>
-    <section id="live-categories" aria-label="카테고리 관리" tabIndex={-1}><h2>카테고리</h2>
-      <CategoryForm {...props} />{data.categories.map(c => <CategoryForm key={c.id} category={c} {...props} />)}
-    </section>
-    <section id="live-menus" aria-label="메뉴 관리" tabIndex={-1}><h2>모바일 메뉴</h2><p>시설 메뉴는 카테고리 ID facilities에 연결하고 메뉴 ID에 dining 또는 luggage-lockers를 사용합니다.</p>
-      <MenuForm {...props} />{data.navigationEntries.map(e => <MenuForm key={e.id} entry={e} highlighted={e.id === menuId} {...props} />)}
-    </section>
+      <section id="live-destinations" aria-label="목적지 관리" tabIndex={-1}>
+        <h2>목적지</h2>
+        {scope && <p>이 화면의 메뉴에 연결된 목적지를 편집합니다. 연결되지 않은 목적지는 백업·클라우드의 전체 목록에서 확인할 수 있습니다.</p>}
+        <DestinationForm {...props} {...(scope ? { menus: entries, onCreate: (id: string) => keepAvailable([id]) } : {})} />
+        {destinations.map(destination => <DestinationForm key={destination.id} destination={destination} {...props} />)}
+      </section>
+      <section id="live-categories" aria-label="카테고리 관리" tabIndex={-1}>
+        <h2>카테고리</h2>
+        {(!scope || categories.length === 0) && <CategoryForm {...props} {...(scope ? { categoryId: scope.categoryId } : {})} />}
+        {categories.map(category => <CategoryForm key={category.id} category={category} {...props} />)}
+      </section>
+      <section id="live-menus" aria-label="메뉴 관리" tabIndex={-1}>
+        <h2>모바일 메뉴</h2>
+        {scope && <p>{scope.hint}</p>}
+        {!scope && <p>연결되지 않았거나 분류가 일치하지 않는 항목도 이 목록에서 확인할 수 있습니다.</p>}
+        {scope && categories.length === 0 ? <p>카테고리를 먼저 등록하세요.</p> :
+          <MenuForm {...props} {...(scope ? { categoryId: scope.categoryId } : {})} />}
+        {entries.map(entry => <MenuForm key={entry.id} entry={entry} highlighted={entry.id === menuId} {...props}
+          {...(scope ? { categoryId: scope.categoryId, onUnlink: keepAvailable } : {})} />)}
+      </section>
     </div>
   </div>;
 }

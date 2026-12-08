@@ -5,7 +5,7 @@ import { guideMissing } from '../../../domain/guideStatus';
  * 명세(길안내 편집)의 지점 유형 4종 ↔ 계약 v1.1 역할(roles) 대응.
  * 사용자 결정: 화면은 명세 4종, 데이터는 기존 roles 그대로.
  * - 경유점 = junction · 이동수단 = connector · 목적지 = destination · QR = qr
- * - landmark는 4종에 없어서 화면에서 바꾸지 않고 그대로 둠 (TODO(spec))
+ * - landmark는 지점 상세에서 추가 역할로 관리하며 지도 유형은 기존 4종을 유지함
  */
 export type NodeType = 'waypoint' | 'transfer' | 'destination' | 'qr';
 

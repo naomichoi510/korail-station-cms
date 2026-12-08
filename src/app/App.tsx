@@ -295,7 +295,9 @@ export function App() {
   </div>;
 
   if (!compat) return <LiveAdmin ws={ws} stations={[...state.stations.values()]} onSelect={selectStation} onCreate={newStation}
-    onCompatibility={() => { resetEditor(); setCompat(true); }} onWorkspace={commitWorkspace} status={saveStatus}
+    onCompatibility={() => { resetEditor(); setCompat(true); }}
+    onPreview={() => { resetEditor(); setScreen('preview'); setCompat(true); }}
+    onWorkspace={commitWorkspace} status={saveStatus}
     dirtyCount={dirtyCount} onSave={saveNow} notice={noticePanel} onError={text => setNotice({ kind: 'error', text })}
     exchange={<>{backupPanel}{cloudPanel}</>} floorId={floorId} onFloorChange={setFloorId} mapUrl={mapUrl} assetUrls={assetUrls} />;
 
@@ -309,7 +311,7 @@ export function App() {
             if (real) selectStation(real);
           }
           setCompat(false);
-        }}>신규 관리자 화면</button>
+        }}>{previewing && !legacyEntry ? '기본정보로 돌아가기' : '신규 관리자 화면'}</button>
         <label className="station-select">
           역사
           <select

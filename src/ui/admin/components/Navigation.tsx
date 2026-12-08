@@ -14,7 +14,7 @@ export function SaveState({ label, error = false }: { label: string; error?: boo
 }
 
 /** Figma `Top Bar` — 로고 + 제목 / (저장 안 된 변경 N건) 저장 상태 · 저장 · 백업 */
-export function TopBar({ saveLabel, saveError = false, unsavedCount, onSave, onBackup, onHome }: { saveLabel: string; saveError?: boolean; unsavedCount: number; onSave: () => void; onBackup: () => void; onHome?: () => void }) {
+export function TopBar({ saveLabel, saveError = false, unsavedCount, onSave, onBackup, onHome, onBack }: { saveLabel: string; saveError?: boolean; unsavedCount: number; onSave: () => void; onBackup: () => void; onHome?: () => void; onBack?: () => void }) {
   return (
     <header className="top-bar">
       {onHome ? (
@@ -30,6 +30,7 @@ export function TopBar({ saveLabel, saveError = false, unsavedCount, onSave, onB
         </div>
       )}
       <div className="top-bar__actions">
+        {onBack && <Button size="s" variant="secondary" onClick={onBack}>기본정보로 돌아가기</Button>}
         {unsavedCount > 0 && (
           <span className="unsaved-badge t-label-12-bold">
             <span className="dot" />

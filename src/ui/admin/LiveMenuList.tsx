@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react';
 import type { NavigationEntry } from '../../contract';
-import type { Data } from '../../domain/editor/state';
+import type { CommandResult, Data, StationWorkspace } from '../../domain/editor/state';
 import { asciiCompare } from '../../lib/ascii';
 import { Button } from './components/Button';
 import { PageTitle } from './components/Navigation';
 import { Pagination, TableEmpty } from './components/Table';
+import { LiveLinkedRecords } from './LiveRecords';
 import { IconFlag, IconRoute, IconStar } from './icons';
 
 export const stationMenuGroups = [
-  { id: 'exits', label: '출입구', Icon: IconFlag },
-  { id: 'transport', label: '교통수단', Icon: IconRoute },
-  { id: 'facilities', label: '편의시설 분류', Icon: IconStar },
+  { id: 'exits', label: '출입구', Icon: IconFlag, categoryId: 'exit', hint: '출입구 메뉴에는 station-exits 메뉴 ID 또는 기존 모바일 연결 ID를 사용합니다.' },
+  { id: 'transport', label: '교통수단', Icon: IconRoute, categoryId: 'exit', hint: '교통수단 메뉴에는 기존 모바일 교통수단 ID(예: taxi, subway, parking)를 사용합니다.' },
+  { id: 'facilities', label: '편의시설 분류', Icon: IconStar, categoryId: 'facilities', hint: '모바일에 연결된 편의시설 유형은 dining, luggage-lockers 등 기존 메뉴 ID를 사용합니다.' },
 ] as const;
 export type StationMenuGroup = typeof stationMenuGroups[number]['id'];
 
@@ -21,14 +22,19 @@ export function stationMenus(data: Data, group: StationMenuGroup) {
   return data.navigationEntries.filter(entry => {
     if (group === 'facilities') return entry.categoryId === 'facilities';
     if (entry.categoryId !== 'exit') return false;
-    if (group === 'transport') return transportIds.has(entry.id) || transportIds.has(entry.legacyMobileDestinationId ?? '');
-    return entry.id === 'station-exits' || entry.legacyMobileDestinationId === 'station-exits';
+    if (entry.id === 'station-exits') return group === 'exits';
+    if (transportIds.has(entry.id)) return group === 'transport';
+    if (group === 'transport') return transportIds.has(entry.legacyMobileDestinationId ?? '');
+    return entry.legacyMobileDestinationId === 'station-exits';
   }).sort((a, b) => a.order - b.order || asciiCompare(a.id, b.id));
 }
 
-export function LiveMenuList({ group, entries, data, selectedId, onEdit }: {
-  group: StationMenuGroup; entries: readonly NavigationEntry[]; data: Data; selectedId: string | null; onEdit: (id?: string) => void;
+export function LiveMenuList({ group, entries, ws, selectedId, apply }: {
+  group: StationMenuGroup; entries: readonly NavigationEntry[]; ws: StationWorkspace; selectedId: string | null;
+  apply: (result: CommandResult) => boolean;
 }) {
+  const data = ws.draft.data;
+  const [editor, setEditor] = useState<{ menuId: string | null } | null>(null);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const selected = entries.find(entry => entry.id === selectedId);
@@ -53,7 +59,15 @@ export function LiveMenuList({ group, entries, data, selectedId, onEdit }: {
   const pageCount = Math.max(1, Math.ceil(found.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visibleRows = found.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const { label, Icon } = stationMenuGroups.find(item => item.id === group)!;
+  const { label, Icon, categoryId, hint } = stationMenuGroups.find(item => item.id === group)!;
+
+  if (editor) return <>
+    <div className="adm-main-head live-record-heading">
+      <PageTitle title={`${label} 목적지·메뉴 관리`} />
+      <Button size="s" variant="secondary" onClick={() => setEditor(null)}>목록으로 돌아가기</Button>
+    </div>
+    <LiveLinkedRecords ws={ws} apply={apply} menuId={editor.menuId} scope={{ categoryId, entries, hint }} />
+  </>;
 
   return <>
     <div className="adm-main-head"><PageTitle title={selected ? selected.name.ko || selected.id : label}
@@ -62,7 +76,7 @@ export function LiveMenuList({ group, entries, data, selectedId, onEdit }: {
       <div className="live-menu-toolbar">
         <input type="search" className="search-field" aria-label="메뉴·도착 지점 검색" placeholder="메뉴·도착 지점 검색"
           value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} />
-        <Button size="s" variant="secondary" onClick={() => onEdit()}>메뉴 관리</Button>
+        <Button size="s" variant="secondary" onClick={() => setEditor({ menuId: selected?.id ?? null })}>목적지·메뉴 관리</Button>
       </div>
       <div className="live-menu-table">
         <table aria-label={`${label} 메뉴`}>
@@ -71,13 +85,13 @@ export function LiveMenuList({ group, entries, data, selectedId, onEdit }: {
             <th scope="row">{entry.name.ko || entry.id}<small>{entry.id}</small></th>
             <td>{points.map(point => point.name).join(', ') || '—'}</td>
             <td>{floors.join(', ') || '—'}</td>
-            <td><Button size="s" variant="secondary" onClick={() => onEdit(entry.target.kind === 'destinations' ? entry.id : undefined)}>
+            <td><Button size="s" variant="secondary" onClick={() => setEditor({ menuId: entry.target.kind === 'destinations' ? entry.id : null })}>
               {entry.target.kind === 'destinations' ? '수정' : '메뉴 관리'}
             </Button></td>
           </tr>)}</tbody>
         </table>
         {!visibleRows.length && <TableEmpty icon={<Icon />} title={term ? '검색 결과가 없어요' : '등록된 메뉴가 없어요'}
-          description={term ? '메뉴 이름이나 도착 지점 이름으로 검색해 보세요.' : 'QR·목적지·메뉴에서 실제 메뉴와 도착 지점을 등록할 수 있어요.'} />}
+          description={term ? '메뉴 이름이나 도착 지점 이름으로 검색해 보세요.' : '목적지·메뉴 관리에서 메뉴와 도착 지점을 등록할 수 있어요.'} />}
       </div>
       {pageCount > 1 && <Pagination page={currentPage} pageCount={pageCount} onChange={setPage} />}
     </section>

@@ -24,6 +24,7 @@ export interface HomeScreenProps {
   stations: { id: string; name: string }[];
   stationId: string;
   stationEditor?: ReactNode;
+  previewEnabled?: boolean;
   onStationChange: (id: string) => void;
   /** 역 추가 — 기존 createStation 규칙(역 ID 영문 대문자). 실패하면 안내 문구 */
   onCreateStation: (id: string, nameKo: string, nameEn: string) => string | null;
@@ -104,8 +105,8 @@ export function HomeScreen(p: HomeScreenProps) {
         <ModuleBar>
           <Module icon={<IconLayers22 />} title="지도 편집" description="층별 평면도와 시설 위치 편집" onClick={() => p.onShortcut('map')} />
           <Module icon={<IconRoute22 />} title="길안내" description="출발지–목적지 안내 경로 설정" onClick={() => p.onShortcut('route')} />
-          {/* TODO(stage): 경로 미리보기는 공통 경로 엔진이 나온 뒤 연결 (사용자 결정). 지금은 눌러도 이동하지 않음 */}
-          <Module icon={<IconEye22 />} title="경로 미리보기" description="이용자 화면 기준으로 경로 확인" disabled disabledHint="경로 엔진이 완성되면 열려요" onClick={() => p.onShortcut('preview')} />
+          <Module icon={<IconEye22 />} title="경로 미리보기" description={p.previewEnabled ? '경로 미리보기 지원 상태 확인' : '이용자 화면 기준으로 경로 확인'}
+            disabled={!p.previewEnabled} disabledHint="경로 미리보기를 열 수 없습니다" onClick={() => p.onShortcut('preview')} />
         </ModuleBar>
       </div>
 

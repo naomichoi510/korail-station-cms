@@ -16,13 +16,18 @@ for (const kind of ['complete', 'incomplete'] as const satisfies readonly Fixtur
     await expect(page.getByTestId('live-draft')).toContainText('LABX');
 
     const tabs = page.getByRole('navigation', { name: '관리자 화면' });
-    await tabs.getByRole('button', { name: 'QR·목적지·메뉴' }).click();
+    const legacyRegistration = Boolean(process.env.CMS_E2E_REGISTRATION_URL);
+    await tabs.getByRole('button', { name: legacyRegistration ? 'QR·목적지·메뉴' : 'QR 관리', exact: true }).click();
     const secondQr = page.getByRole('form', { name: 'LABX-PLATFORM-B', exact: true });
     await expect(secondQr.getByLabel('QR 상태')).toHaveValue('active');
     await expect(secondQr.getByLabel('출발 지점')).toHaveValue('LABX-N001');
     await expect(page.getByRole('form', { name: 'LABX-PLATFORM-A', exact: true }).getByLabel('출발 지점')).toHaveValue('LABX-N001');
     if (kind === 'complete') {
       await expect(secondQr.getByLabel('위치 설명 영어')).toHaveValue('Synthetic platform QR B location description');
+      if (!legacyRegistration) {
+        await tabs.getByRole('button', { name: '편의시설 분류', exact: true }).click();
+        await page.getByRole('button', { name: '목적지·메뉴 관리' }).click();
+      }
       const dining = page.getByRole('form', { name: 'dining', exact: true });
       await expect(dining.getByRole('combobox')).toHaveValue('facilities');
       await expect(dining.getByRole('checkbox', { name: /LABX-D001/ })).toBeChecked();

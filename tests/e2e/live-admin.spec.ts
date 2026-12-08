@@ -86,7 +86,7 @@ test('관리자 메뉴와 역 편집 글자가 배경에 묻히지 않고 키보
   await page.setViewportSize({ width: 1100, height: 768 });
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: '관리자 화면' });
-  await expect(nav.getByRole('button')).toHaveCount(9);
+  await expect(nav.getByRole('button')).toHaveCount(6);
   await expect(nav.getByRole('button', { name: '기본정보', exact: true })).toHaveAttribute('aria-current', 'page');
   for (const button of await nav.getByRole('button').all()) {
     await expect(button).toBeInViewport();
@@ -117,7 +117,7 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   await expect(page.getByTestId('live-admin')).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
   await createStation(page, 'SYNQA');
-  await panel(page, '층·지도').click();
+  await page.getByRole('button', { name: /^지도 편집/ }).click();
   await addFloor(page, 1);
   await addFloor(page, 2);
   await addFloor(page, 3);
@@ -154,6 +154,12 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   await addNode(page, 'QR', 0.25);
   await commitText(page.getByLabel('이름 한국어', { exact: true }), '합성 출발점');
   await commitText(page.getByLabel('이름 영어', { exact: true }), 'Synthetic start');
+  await page.getByText('좌표 직접 입력', { exact: true }).click();
+  const coordinates = page.getByRole('form', { name: '좌표', exact: true });
+  await coordinates.getByLabel('x', { exact: true }).fill('42.125');
+  await coordinates.getByLabel('y', { exact: true }).fill('55');
+  await coordinates.getByRole('button', { name: '이동', exact: true }).click();
+  await page.getByLabel('랜드마크', { exact: true }).check();
   await addNode(page, '이동수단', 0.75);
   await commitText(page.getByLabel('이름 한국어', { exact: true }), '합성 연결점');
   await commitText(page.getByLabel('이름 영어', { exact: true }), 'Synthetic connector');
@@ -179,6 +185,9 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
     '안내 제목 한국어': '합성 제목', '안내 제목 영어': 'Synthetic title', '촬영 요구': '합성 자료 검사',
     '안내 문구 한국어': '합성 안내', '안내 문구 영어': 'Synthetic instruction',
   })) await commitText(inspector.getByLabel(name, { exact: true }), value);
+  const landmark = inspector.getByRole('group', { name: '랜드마크 (선택)' });
+  await commitText(landmark.getByLabel('한국어'), '합성 현장 표지');
+  await commitText(landmark.getByLabel('English'), 'Synthetic sign');
   await expect(inspector).not.toContainText('미입력');
 
   await page.getByRole('group', { name: '층 목록' }).getByRole('button', { name: '합성 2층 SYNQA-F002', exact: true }).click();
@@ -198,7 +207,7 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   await distance.getByRole('button', { name: '거리 적용' }).click();
 
   await page.getByRole('button', { name: '기본정보로 가기' }).click();
-  await panel(page, 'QR·목적지·메뉴').click();
+  await panel(page, 'QR 관리').click();
   const qrForm = page.getByRole('form', { name: '새 QR' });
   for (const id of ['SYN-A', 'SYN-B', 'SYN-A']) {
     await qrForm.getByLabel('QR ID').fill(id);
@@ -211,6 +220,24 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
     await qrForm.getByRole('button', { name: '등록' }).click();
   }
   await expect(page.getByRole('alert')).toContainText('이미 등록된');
+  await qrForm.getByLabel('QR ID').fill('SYN-TEMP');
+  await qrForm.getByLabel('출발 지점').evaluate(select => {
+    (select as HTMLSelectElement).add(new Option('없는 지점', 'SYNQA-N999', true, true));
+  });
+  await qrForm.getByRole('button', { name: '등록' }).click();
+  await expect(page.getByRole('alert')).toContainText('QR 역할이 있는 출발 지점');
+  await qrForm.getByLabel('출발 지점').selectOption('SYNQA-N001');
+  await qrForm.getByRole('button', { name: '등록' }).click();
+  const temporaryQr = page.getByRole('form', { name: 'SYN-TEMP', exact: true });
+  await temporaryQr.getByLabel('QR 상태').selectOption('inactive');
+  await temporaryQr.getByRole('button', { name: '수정 적용' }).click();
+  await expect(temporaryQr.getByLabel('QR 상태')).toHaveValue('inactive');
+  page.once('dialog', dialog => dialog.accept());
+  await temporaryQr.getByRole('button', { name: '삭제' }).click();
+  await expect(temporaryQr).toHaveCount(0);
+
+  await panel(page, '편의시설 분류').click();
+  await page.getByRole('button', { name: '목적지·메뉴 관리' }).click();
   const destination = page.getByRole('form', { name: '새 목적지', exact: true });
   await destination.getByLabel('도착 지점').selectOption('SYNQA-N003');
   await destination.getByLabel('목적지 이름 한국어').fill('합성 목적지');
@@ -219,7 +246,7 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   await destination.getByLabel('목적지 설명 영어').fill('Synthetic destination description');
   await destination.getByRole('button', { name: '등록' }).click();
   const category = page.getByRole('form', { name: '새 카테고리' });
-  await category.getByLabel('카테고리 ID').fill('facilities');
+  await expect(category.getByLabel('카테고리 ID')).toHaveValue('facilities');
   await category.getByLabel('카테고리 이름 한국어').fill('합성 시설');
   await category.getByRole('button', { name: '등록' }).click();
   const menu = page.getByRole('form', { name: '새 목적지 메뉴' });
@@ -246,8 +273,10 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   }
   expect(draft.data.destinations[0]).toMatchObject({ name: { ko: '합성 목적지', en: 'Synthetic destination' },
     description: { ko: '합성 목적지 설명', en: 'Synthetic destination description' }, nodeId: 'SYNQA-N003' });
+  expect(draft.data.nodes[0]).toMatchObject({ point: { x: 42.13, y: 55 }, roles: ['qr', 'landmark'] });
   expect(draft.data.edges).toHaveLength(2);
   expect(draft.data.edges[0]).toMatchObject({ reverseEdgeId: null, guide: {
+    landmark: { ko: '합성 현장 표지', en: 'Synthetic sign' },
     title: { ko: '합성 제목', en: 'Synthetic title' }, instruction: { ko: '합성 안내', en: 'Synthetic instruction' },
     arrow: { photoRevision: draft.data.edges[0]!.guide.photo!.assetRevision },
   } });

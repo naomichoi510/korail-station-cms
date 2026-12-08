@@ -157,3 +157,6 @@
 .live-admin .notice { position: static; max-width: none; }
 .live-announcements { flex: none; margin: 0 20px 8px; max-height: 96px; overflow: auto; }
 .live-admin .live-controls .notice { box-shadow: none; }
+
+.live-record-heading { justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-right: 2px; }
+.live-records > section:only-child { max-width: 780px; width: 100%; }

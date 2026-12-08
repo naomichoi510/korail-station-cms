@@ -74,7 +74,7 @@ export function NodeEditor(props: {
   );
 }
 
-function CoordForm({ point, onMove }: { point: Point; onMove: (p: Point) => void }) {
+export function CoordForm({ point, onMove }: { point: Point; onMove: (p: Point) => void }) {
   const [x, setX] = useState(String(point.x));
   const [y, setY] = useState(String(point.y));
   return (
@@ -88,11 +88,11 @@ function CoordForm({ point, onMove }: { point: Point; onMove: (p: Point) => void
     >
       <label>
         x
-        <input type="number" step="any" value={x} onChange={(e) => setX(e.target.value)} />
+        <input type="number" step="any" required value={x} onChange={(e) => setX(e.target.value)} />
       </label>
       <label>
         y
-        <input type="number" step="any" value={y} onChange={(e) => setY(e.target.value)} />
+        <input type="number" step="any" required value={y} onChange={(e) => setY(e.target.value)} />
       </label>
       <button type="submit">이동</button>
     </form>
