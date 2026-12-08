@@ -300,6 +300,7 @@
 .info-card__texts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .info-card__label { color: var(--neutral-600); white-space: nowrap; }
 .info-card__value { color: var(--neutral-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info-card__value--unavailable { color: var(--neutral-600); }
 .info-card__value--empty { color: var(--neutral-400); }
 /* 필터 칩 Soft (기본정보 '전체 · 운영중') */
 .filter-chip--soft { height: 27px; padding: 0 10px; border-radius: 14px; }
@@ -317,6 +318,7 @@
 .module--disabled:active .module__tile { background: var(--blue-50); }
 .info-card--editing { box-shadow: inset 0 0 0 1px var(--neutral-200); background: var(--neutral-0); }
 .info-card__texts { flex: 1; }
+.info-card__translation { display: grid; gap: 4px; color: var(--neutral-600); font-size: 12px; }
 .info-card__input { width: 100%; height: 24px; padding: 0 6px; margin-left: -6px; border: 1.5px solid var(--blue-500); border-radius: var(--radius-6); background: var(--neutral-0); color: var(--neutral-900); outline: none; box-shadow: var(--focus-ring); }
 /* 역 선택 드롭다운 */
 .dropdown--station { width: 280px; }

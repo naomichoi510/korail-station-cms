@@ -331,3 +331,70 @@ test('저장이 실패하면 완료를 표시하지 않고 같은 초안 수동 
   await page.reload();
   await expect(page.getByRole('button', { name: /^역 선택: 갱신된 합성역/ })).toBeVisible();
 });
+
+test('역 운영시간을 같은 카드에서 한·영으로 편집하고 역별로 저장·복구합니다', async ({ page, browser }) => {
+  await page.route('**/operating-hours-fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await page.goto('/operating-hours-fixture');
+  await page.evaluate(async () => {
+    const path = '/tests/fixtures/exporter-station.ts';
+    const fixture = await import(/* @vite-ignore */ path) as typeof import('../fixtures/exporter-station');
+    await fixture.storeExporterFixture('complete');
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('live-draft')).toContainText('LABX');
+  const section = page.locator('.home-section').filter({ has: page.getByRole('heading', { name: '역 운영 정보', exact: true }) });
+  const cards = section.locator('.info-card');
+  await expect(cards.locator('.info-card__label')).toHaveText(['운영시간', '맞이방 개방', '매표 창구']);
+  await expect(cards.locator('.info-card__value')).toHaveText(['—', '등록 미지원', '등록 미지원']);
+  await panel(page, '백업·클라우드').click();
+  const baseline = await zipDownload(page, 'LABX');
+
+  await panel(page, '기본정보').click();
+  await section.getByRole('button', { name: '수정', exact: true }).click();
+  const ko = cards.first().getByRole('textbox', { name: '운영시간 한국어', exact: true });
+  const en = cards.first().getByRole('textbox', { name: '운영시간 영어', exact: true });
+  await expect(section.getByRole('textbox')).toHaveCount(2);
+  await ko.fill('합성 06:00 - 21:00');
+  await en.fill('Synthetic 06:00 - 21:00');
+  await section.getByRole('button', { name: '취소', exact: true }).click();
+  await expect(cards.first().locator('.info-card__value')).toHaveText('—');
+
+  await section.getByRole('button', { name: '수정', exact: true }).click();
+  await ko.fill('합성 06:00 - 21:00');
+  await en.fill('Synthetic 06:00 - 21:00');
+  await en.press('Enter');
+  await expect(cards.first().locator('.info-card__value')).toHaveText('합성 06:00 - 21:00');
+  await expect(page.getByRole('status').filter({ hasText: '이 브라우저에 저장됨' })).toBeVisible();
+  await page.reload();
+  await expect(cards.first().locator('.info-card__value')).toHaveText('합성 06:00 - 21:00');
+
+  await panel(page, '백업·클라우드').click();
+  const revision = await zipDownload(page, 'LABX');
+  expect(revision.draft.data).toEqual({ ...baseline.draft.data, station: {
+    ...baseline.draft.data.station,
+    operatingHours: { ko: '합성 06:00 - 21:00', en: 'Synthetic 06:00 - 21:00' },
+    revision: revision.draft.data.station.revision,
+  } });
+  for (const [path, bytes] of Object.entries(baseline.files)) {
+    if (path !== 'station.json') expect(revision.files[path]).toEqual(bytes);
+  }
+
+  const fresh = await browser.newPage({ baseURL: new URL(page.url()).origin });
+  try {
+    await fresh.goto('/');
+    await panel(fresh, '백업·클라우드').click();
+    await fresh.getByLabel('백업과 가져오기').locator('input[type=file]')
+      .setInputFiles({ name: 'synthetic.zip', mimeType: 'application/zip', buffer: revision.zip });
+    await fresh.getByRole('alertdialog', { name: '가져오기 확인' }).getByRole('button', { name: '가져오기', exact: true }).click();
+    await expect(fresh.getByTestId('live-draft')).toContainText('LABX');
+    await panel(fresh, '기본정보').click();
+    await fresh.locator('.home-section__head--indent').getByRole('button', { name: '수정', exact: true }).click();
+    await expect(fresh.getByRole('textbox', { name: '운영시간 한국어' })).toHaveValue('합성 06:00 - 21:00');
+    await expect(fresh.getByRole('textbox', { name: '운영시간 영어' })).toHaveValue('Synthetic 06:00 - 21:00');
+    await fresh.locator('.home-section__head--indent').getByRole('button', { name: '취소', exact: true }).click();
+    await createStation(fresh, 'OPQA');
+    await expect(fresh.locator('.info-card__value')).toHaveText(['—', '등록 미지원', '등록 미지원']);
+  } finally {
+    await fresh.close();
+  }
+});

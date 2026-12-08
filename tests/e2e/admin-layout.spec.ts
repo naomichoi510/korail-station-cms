@@ -29,6 +29,10 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1100, 768]] as const) 
     await expect(nav.getByRole('button')).toHaveText(['기본정보', '출입구', '교통수단', '편의시설 분류', 'QR 관리', '백업·클라우드']);
     await expect(nav.getByRole('button', { name: '기본정보', exact: true })).toHaveAttribute('aria-current', 'page');
     await boundedDocument();
+    const hoursTiles = page.locator('.info-card-row .info-card');
+    await expect(hoursTiles).toHaveCount(3);
+    const widths = await hoursTiles.evaluateAll(cards => cards.map(card => card.getBoundingClientRect().width));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
     await go('편의시설 분류');
     await expect(page.getByRole('table', { name: '편의시설 분류 메뉴' }).getByRole('row')).toHaveCount(3);
     await page.getByRole('searchbox').fill('dining');

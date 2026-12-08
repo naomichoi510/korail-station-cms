@@ -20,6 +20,10 @@ export interface FacilityStatusRow {
   status: ItemStatus | null;
 }
 
+type OperatingInfoTile =
+  | { label: string; value: string; english?: string; unavailable?: false }
+  | { label: string; unavailable: true };
+
 export interface HomeScreenProps {
   stations: { id: string; name: string }[];
   stationId: string;
@@ -30,9 +34,9 @@ export interface HomeScreenProps {
   onCreateStation: (id: string, nameKo: string, nameEn: string) => string | null;
   onShortcut: (to: HomeShortcut) => void;
   /** 역 운영 정보 타일 3개: 운영시간 · 맞이방 개방 · 매표 창구 */
-  operatingInfo: { label: string; value: string }[];
+  operatingInfo: OperatingInfoTile[];
   /** `수정` → 타일 안 글자를 바로 고친 뒤 `완료`로 반영 */
-  onOperatingInfoChange: (values: string[]) => void;
+  onOperatingInfoChange: (values: string[], englishValues: string[]) => boolean | void;
   facilities: FacilityStatusRow[];
   /** 행 클릭 → 그 시설이 있는 편의시설 분류 화면(행 강조) */
   onOpenFacility: (categoryId: string, rowId: string) => void;
@@ -49,9 +53,12 @@ export function HomeScreen(p: HomeScreenProps) {
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [page, setPage] = useState(1);
   const stationRef = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState<string[] | null>(null);
+  const [draft, setDraft] = useState<{ value: string; english: string }[] | null>(null);
+  const beginInfoEdit = () => setDraft(p.operatingInfo.map(info => info.unavailable
+    ? { value: '', english: '' }
+    : { value: info.value, english: info.english ?? '' }));
   const commitInfo = () => {
-    if (draft) p.onOperatingInfoChange(draft.map((v) => v.trim()));
+    if (draft && p.onOperatingInfoChange(draft.map(v => v.value.trim()), draft.map(v => v.english.trim())) === false) return;
     setDraft(null);
   };
   const station = p.stations.find((s) => s.id === p.stationId);
@@ -121,26 +128,25 @@ export function HomeScreen(p: HomeScreenProps) {
               </LinkButton>
               <LinkButton onClick={commitInfo}>완료</LinkButton>
             </>
-          ) : (
-            <LinkButton onClick={() => setDraft(p.operatingInfo.map((i) => i.value))}>수정</LinkButton>
-          )}
+          ) : p.operatingInfo.some(tile => !tile.unavailable) ? <LinkButton onClick={beginInfoEdit}>수정</LinkButton> : null}
         </div>
         <div className="info-card-row">
-          {p.operatingInfo.map((i, n) => (
-            <InfoCard
-              key={i.label}
-              label={i.label}
-              value={i.value}
-              {...(draft
-                ? {
-                    editValue: draft[n] ?? '',
-                    autoFocus: n === 0,
-                    onEditChange: (v: string) => setDraft(draft.map((d, j) => (j === n ? v : d))),
-                    onEditKey: (key: string) => (key === 'Enter' ? commitInfo() : key === 'Escape' ? setDraft(null) : undefined),
-                  }
-                : {})}
-            />
-          ))}
+          {p.operatingInfo.map((info, index) => {
+            if (info.unavailable) return <InfoCard key={info.label} label={info.label} value="" unavailable />;
+            const edit = draft?.[index];
+            return <InfoCard key={info.label} label={info.label} value={info.value || info.english || ''}
+              {...(edit ? {
+                editValue: edit.value, autoFocus: index === 0,
+                onEditChange: (value: string) => setDraft(current => current?.map((row, i) => i === index ? { ...row, value } : row) ?? null),
+                onEditKey: (key: string) => key === 'Enter' ? commitInfo() : key === 'Escape' ? setDraft(null) : undefined,
+                ...(info.english === undefined ? {} : {
+                  english: {
+                    value: edit.english,
+                    onChange: (english: string) => setDraft(current => current?.map((row, i) => i === index ? { ...row, english } : row) ?? null),
+                  },
+                }),
+              } : {})} />;
+          })}
         </div>
       </div>
 

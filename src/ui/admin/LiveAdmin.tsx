@@ -119,11 +119,14 @@ export function LiveAdmin(p: Props) {
             else navigate(to === 'map' ? 'floors' : 'route');
           }}
           operatingInfo={liveStation ? [
-            { label: '운영시간 한국어', value: station.operatingHours?.ko ?? '' },
-            { label: '운영시간 영어', value: station.operatingHours?.en ?? '' },
+            { label: '운영시간', value: station.operatingHours?.ko ?? '', english: station.operatingHours?.en ?? '' },
+            { label: '맞이방 개방', unavailable: true },
+            { label: '매표 창구', unavailable: true },
           ] : []}
-          onOperatingInfoChange={([ko = '', en = '']) => {
-            if (liveStation) apply(updateStation(ws, { operatingHours: ko || en ? { ko, en } : null }));
+          onOperatingInfoChange={([ko = ''], [en = '']) => {
+            if (!liveStation) return false;
+            if (ko === (station.operatingHours?.ko ?? '') && en === (station.operatingHours?.en ?? '')) return true;
+            return apply(updateStation(ws, { operatingHours: ko || en ? { ko, en } : null }));
           }}
           facilities={stationMenus(data, 'facilities').flatMap(entry => {
             if (entry.target.kind !== 'destinations') return [];

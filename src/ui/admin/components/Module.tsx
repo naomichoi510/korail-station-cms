@@ -30,6 +30,8 @@ export function InfoCard({
   value,
   icon = <IconClock20 />,
   editValue,
+  unavailable = false,
+  english,
   autoFocus = false,
   onEditChange,
   onEditKey,
@@ -39,6 +41,8 @@ export function InfoCard({
   icon?: ReactNode;
   /** 있으면 값 자리에 입력칸 (역 운영 정보 `수정` 중) */
   editValue?: string;
+  unavailable?: boolean;
+  english?: { value: string; onChange: (value: string) => void };
   autoFocus?: boolean;
   onEditChange?: (v: string) => void;
   onEditKey?: (key: string) => void;
@@ -52,16 +56,22 @@ export function InfoCard({
         {editing ? (
           <input
             className="info-card__input t-title-16-semibold"
-            aria-label={label}
+            aria-label={english ? `${label} 한국어` : label}
             value={editValue}
             placeholder="예: 05:00 - 24:00"
             autoFocus={autoFocus}
             onChange={(e) => onEditChange?.(e.target.value)}
-            onKeyDown={(e) => onEditKey?.(e.key)}
+            onKeyDown={(e) => { if (!e.nativeEvent.isComposing) onEditKey?.(e.key); }}
           />
         ) : (
-          <p className={`info-card__value t-title-16-semibold${value ? '' : ' info-card__value--empty'}`}>{value || '—'}</p>
+          <p className={`info-card__value t-title-16-semibold${unavailable ? ' info-card__value--unavailable' : value ? '' : ' info-card__value--empty'}`}>{unavailable ? '등록 미지원' : value || '—'}</p>
         )}
+        {english && <label className="info-card__translation">
+          영어
+          <input className="info-card__input t-title-16-semibold" aria-label={`${label} 영어`} lang="en"
+            value={english.value} onChange={e => english.onChange(e.target.value)}
+            onKeyDown={e => { if (!e.nativeEvent.isComposing) onEditKey?.(e.key); }} />
+        </label>}
       </div>
     </div>
   );
