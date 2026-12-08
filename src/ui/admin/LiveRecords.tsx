@@ -177,15 +177,19 @@ function MenuForm({ ws, apply, entry, highlighted = false, categoryId, onUnlink 
   </RecordForm>;
 }
 
-export function LiveMenuDetails({ ws, apply, entry, categoryId, transport, assetUrls }: RecordProps & {
+export function LiveMenuDetails({ ws, apply, entry, categoryId, transport, assetUrls, operations, focusDestination }: RecordProps & {
   entry: NavigationEntry; categoryId: string; transport: TransportType | undefined; assetUrls: ReadonlyMap<string, string>;
+  operations: ReactNode; focusDestination: string | null;
 }) {
   const [creating, setCreating] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState<{ id: string; field: 'name' | 'node' } | null>(null);
   const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(() => {
+    const index = entry.target.kind === 'destinations' && focusDestination ? entry.target.destinationIds.indexOf(focusDestination) : -1;
+    return index < 0 ? 1 : Math.floor(index / 10) + 1;
+  });
   const [photoId, setPhotoId] = useState<string | null>(null);
   const data = ws.draft.data;
   const ids = entry.target.kind === 'destinations' ? entry.target.destinationIds : [];
@@ -261,7 +265,8 @@ export function LiveMenuDetails({ ws, apply, entry, categoryId, transport, asset
               onChange={e => select(visibleRows.map(row => row.destination.id), e.target.checked)} /></th>
             <th scope="col">목적지</th><th scope="col">길안내 도착 지점</th><th scope="col">층</th><th scope="col">도착 사진</th>
           </tr></thead>
-          <tbody>{visibleRows.map(({ destination, node }) => <tr key={destination.id}>
+          <tbody>{visibleRows.map(({ destination, node }) => <tr key={destination.id}
+            className={focusDestination === destination.id ? 'is-selected' : undefined}>
             <td><input className="checkbox" type="checkbox" aria-label={`${destination.id} 선택`} checked={selectedIds.includes(destination.id)}
               onChange={e => select([destination.id], e.target.checked)} /></td>
             <td><TableCellField label="목적지 이름" value={destination.name.ko} type="text" bold
@@ -304,6 +309,7 @@ export function LiveMenuDetails({ ws, apply, entry, categoryId, transport, asset
         <MenuForm key={JSON.stringify([entry.id, entry.name, ids])} ws={ws} apply={apply} entry={entry} categoryId={categoryId} />
       </details>
     </> : <p>이 메뉴는 {entry.target.kind === 'tool' ? '도구' : entry.target.kind === 'content' ? '안내 콘텐츠' : '준비 중'} 유형입니다.</p>}
+    {operations}
     {photoDestination && <PhotoUploadModal title="도착 사진" subtitle={`${photoDestination.name.ko} · ${photoDestination.id}`}
       onApply={file => pickPhoto(file, photoDestination.id)} onCancel={() => setPhotoId(null)} />}
     {confirming && <ConfirmDeleteModal title={`연결 ${selectedIds.length}개를 해제할까요?`} onConfirm={unlink} onCancel={() => setConfirming(false)} />}

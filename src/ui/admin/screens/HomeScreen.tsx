@@ -38,6 +38,7 @@ export interface HomeScreenProps {
   /** `수정` → 타일 안 글자를 바로 고친 뒤 `완료`로 반영 */
   onOperatingInfoChange: (values: string[], englishValues: string[]) => boolean | void;
   facilities: FacilityStatusRow[];
+  localFacilityOperations?: boolean;
   /** 행 클릭 → 그 시설이 있는 편의시설 분류 화면(행 강조) */
   onOpenFacility: (categoryId: string, rowId: string) => void;
 }
@@ -151,6 +152,7 @@ export function HomeScreen(p: HomeScreenProps) {
       </div>
 
       <div className="home-section home-section--facilities">
+        {p.localFacilityOperations && <p className="t-label-12-regular">운영시간·휴무·상태는 이 브라우저의 관리자 기록입니다.</p>}
         <div className="home-section__head">
           <h2 className="home-section__title t-heading-24-bold">시설 운영 정보</h2>
           <span className="page-title__count t-label-12-bold">{p.facilities.length}</span>

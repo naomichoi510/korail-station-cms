@@ -5,6 +5,7 @@ import { assetRevision, bumpRevision } from '../revision';
 import { dropOrphanAssets } from './assets';
 import type { FloorMapInput } from './commands';
 import { fail, ok, type CommandResult, type Data, type StationWorkspace } from './state';
+import { updatePrivateData } from './privateData';
 
 /*
  * 층 정보 수정 · 지도 SVG 교체 · 층 삭제 (관리자 화면 층 메뉴용).
@@ -81,6 +82,7 @@ export function replaceFloorMap(ws: StationWorkspace, floorId: string, map: Floo
     nodes: data.nodes.map(n => changedNode(n.id) ? invalidate(n) : n),
     edges: data.edges.map(e => changedNode(e.fromNodeId) || changedNode(e.toNodeId) ? invalidate({
       ...e, distanceMeters: e.distanceMeters?.source === 'scaledMap' ? null : e.distanceMeters,
+      guide: invalidate(e.guide),
     }) : e),
     qrLocations: data.qrLocations.map(q => changedNode(q.nodeId) ? invalidate(q) : q),
     destinations: data.destinations.map(d => changedNode(d.nodeId) ? invalidate(d) : d),
@@ -101,5 +103,10 @@ export function deleteFloor(ws: StationWorkspace, floorId: string): CommandResul
   if (refs.length) return fail('이 층에 지점이 남아 있어 삭제할 수 없습니다. 먼저 지점을 지우세요.', refs);
   const files = new Map(ws.files);
   const next = dropOrphanAssets({ ...data, floors: data.floors.filter((f) => f.id !== floorId) }, files, floor.mapAssetId ? [floor.mapAssetId] : []);
-  return ok(commit(ws, next, ws.meta, files));
+  const removed = commit(ws, next, ws.meta, files);
+  const floors = removed.meta.privateEditor?.floors;
+  if (!floors?.[floorId]) return ok(removed);
+  const remaining = { ...floors };
+  delete remaining[floorId];
+  return ok(updatePrivateData(removed, { floors: remaining }));
 }

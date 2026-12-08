@@ -5,7 +5,7 @@ import type { FloorMenuAction } from '../screens/MapEditScreen';
 const MENU: { action: FloorMenuAction; label: string; danger?: boolean }[] = [
   { action: 'edit', label: '층 정보 수정' },
   { action: 'replace-svg', label: '지도 SVG 교체' },
-  { action: 'replace-plan', label: '평면도 교체' },
+  { action: 'replace-plan', label: '원본 평면도 등록·교체' },
   { action: 'delete', label: '층 삭제', danger: true },
 ];
 
@@ -66,7 +66,7 @@ export function FloorRows({
               onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 setMenu(menu?.id === f.id ? null : { id: f.id, x: r.right + 6,
-                  y: Math.min(r.top, window.innerHeight - (workspace ? 125 : 160)), trigger: e.currentTarget });
+                  y: Math.min(r.top, window.innerHeight - (workspace ? 160 : 168)), trigger: e.currentTarget });
               }}
             >
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -80,7 +80,7 @@ export function FloorRows({
       </div>
       {menu && (
         <div ref={menuRef} className="menu menu--context" role="menu" style={{ left: menu.x, top: menu.y }}>
-          {MENU.filter(m => !workspace || m.action !== 'replace-plan').map((m) => (
+          {MENU.map((m) => (
             <button
               key={m.action}
               type="button"

@@ -56,6 +56,7 @@ export function LiveAdmin(p: Props) {
   const [panel, setPanel] = useState<Panel>('home');
   const [openMenus, setOpenMenus] = useState<ReadonlySet<StationMenuGroup>>(new Set());
   const [menuSelection, setMenuSelection] = useState<string | null>(null);
+  const [facilityFocus, setFacilityFocus] = useState<string | null>(null);
   const [floorDialog, setFloorDialog] = useState<FloorDialog | null>(null);
   const { ws } = p;
   const data = ws.draft.data;
@@ -79,6 +80,7 @@ export function LiveAdmin(p: Props) {
 
   function navigate(to: Panel) {
     setMenuSelection(null);
+    setFacilityFocus(null);
     setPanel(to);
   }
   function toggleGroup(id: StationMenuGroup) {
@@ -90,10 +92,11 @@ export function LiveAdmin(p: Props) {
     });
     if (view !== id) navigate(id);
   }
-  function selectMenu(groupId: StationMenuGroup, id: string) {
+  function selectMenu(groupId: StationMenuGroup, id: string, focusDestination: string | null = null) {
     setOpenMenus(current => current.has(groupId) ? current : new Set([...current, groupId]));
     setPanel(groupId);
     setMenuSelection(id);
+    setFacilityFocus(focusDestination);
   }
   function openFloor(id: string) {
     p.onFloorChange(id);
@@ -157,14 +160,15 @@ export function LiveAdmin(p: Props) {
             if (ko === (station.operatingHours?.ko ?? '') && en === (station.operatingHours?.en ?? '')) return true;
             return apply(updateStation(ws, { operatingHours: ko || en ? { ko, en } : null }));
           }}
-          facilities={stationMenus(data, 'facilities').flatMap(entry => {
-            if (entry.target.kind !== 'destinations') return [];
-            const floors = new Set(entry.target.destinationIds.map(id =>
-              floorOfNode(data, data.destinations.find(destination => destination.id === id)?.nodeId ?? null)).filter(Boolean));
-            return [{ id: entry.id, categoryId: entry.categoryId, name: entry.name.ko, floor: [...floors].join(', ') || '—',
-              hours: '—', closedDays: '—', status: null }];
-          })}
-          onOpenFacility={(_, id) => selectMenu('facilities', id)}
+          localFacilityOperations
+          facilities={stationMenus(data, 'facilities').flatMap(entry => entry.target.kind === 'destinations' ? entry.target.destinationIds.flatMap(id => {
+            const destination = data.destinations.find(item => item.id === id);
+            if (!destination) return [];
+            const local = ws.meta.privateEditor?.facilities?.[id];
+            return [{ id, categoryId: entry.id, name: destination.name.ko || id, floor: floorOfNode(data, destination.nodeId) || '—',
+              hours: local?.hours || '—', closedDays: local?.closedDays.join(' · ') || '—', status: local?.status || null }];
+          }) : [])}
+          onOpenFacility={(menuId, id) => selectMenu('facilities', menuId, id)}
           stationEditor={liveStation && <details className="live-station-edit">
             <summary className="link-button">역 이름 수정</summary>
             <form className="live-controls stack" aria-label="역 이름 수정" onSubmit={(e) => {
@@ -177,15 +181,18 @@ export function LiveAdmin(p: Props) {
             </form>
           </details>} />}
       {group && <LiveMenuList key={`${group.id}:${menuSelection ?? ''}`} group={group.id} entries={entries} ws={ws}
-        selectedId={menuSelection} apply={apply} assetUrls={p.assetUrls} onClearSelection={() => setMenuSelection(null)} />}
+        selectedId={menuSelection} focusDestination={facilityFocus} apply={apply} assetUrls={p.assetUrls} onClearSelection={() => {
+          setMenuSelection(null);
+          setFacilityFocus(null);
+        }} />}
       {view === 'floors' && <LiveFloors ws={ws} onOpen={openFloor} onManage={manageFloor} onAdd={addFloor} assetUrls={p.assetUrls} />}
       {view === 'map' && !floor && <LiveFloors ws={ws} onOpen={openFloor} onManage={manageFloor} onAdd={addFloor} assetUrls={p.assetUrls} />}
-      {view === 'map' && floor && <LiveMap floor={floor} floors={data.floors} mapUrl={p.mapUrl} onSelect={p.onFloorChange}
+      {view === 'map' && floor && <LiveMap key={floor.id} ws={ws} floor={floor} floors={data.floors} mapUrl={p.mapUrl} onSelect={p.onFloorChange} apply={apply}
         onAdd={addFloor} onManage={manageFloor} onBack={() => navigate('floors')} onRoute={() => navigate('route')} />}
       {view === 'route' && (floor && p.mapUrl ? <RouteEditScreen ws={ws} onWorkspace={p.onWorkspace} floorId={floor.id} workspace
         mapUrl={p.mapUrl} photoUrls={p.assetUrls} onFloorChange={p.onFloorChange}
         onAddFloor={addFloor}
-        onFloorMenu={(id, action) => { if (action !== 'replace-plan') manageFloor(id, action); }}
+        onFloorMenu={manageFloor}
         onNotice={p.onError} />
         : <div className="stack live-form live-controls"><p>길안내 편집에 사용할 층과 평면도를 먼저 등록하세요.</p>
           <button type="button" onClick={() => navigate('floors')}>층·지도 열기</button></div>)}
@@ -226,7 +233,7 @@ export function LiveAdmin(p: Props) {
       </main>
       {canvas && <div className="live-canvas-draft">{draft}</div>}
     </div>
-    {floorDialog && <LiveFloorDialog key={station.id} ws={ws} action={floorDialog} onClose={() => setFloorDialog(null)}
+    {floorDialog && <LiveFloorDialog key={station.id} ws={ws} action={floorDialog} assetUrls={p.assetUrls} onClose={() => setFloorDialog(null)}
       onFloorChange={id => { if (view !== 'route') p.onFloorChange(id); }} apply={apply} />}
   </div>;
 }

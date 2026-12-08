@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CloudSyncPanel } from '../cloud/CloudSyncPanel';
+import { preservePrivateData } from '../domain/editor/privateData';
 import type { EdgeKind, Point } from '../contract';
 import {
   addEdge,
@@ -161,7 +162,7 @@ export function App() {
       setImportProblems(['ZIP 확인 후 기존 초안이 변경됐습니다. 먼저 백업한 후 다시 선택해 주세요.']);
       return;
     }
-    setState((s) => putWorkspace(s, next, true));
+    setState((s) => putWorkspace(s, preservePrivateData(next, pendingImport.previous), true));
     resetEditor();
     setPendingImport(null);
     setNotice(null);

@@ -9,6 +9,7 @@ import { Pagination, TableEmpty } from './components/Table';
 import { LiveLinkedRecords, LiveMenuDetails } from './LiveRecords';
 import { IconFlag, IconRoute, IconStar } from './icons';
 import { TRANSPORT_TYPES, type TransportType } from './screens/TransportScreen';
+import { PrivateExitSummary, PrivateFacilityDetails, PrivateTransportDetails } from './PrivateOperations';
 
 export const stationMenuGroups = [
   { id: 'exits', label: '출입구', Icon: IconFlag, categoryId: 'exit', hint: '출입구 메뉴에는 station-exits 메뉴 ID 또는 기존 모바일 연결 ID를 사용합니다.' },
@@ -58,11 +59,12 @@ export function stationMenus(data: Data, group: StationMenuGroup) {
   }).sort((a, b) => a.order - b.order || asciiCompare(a.id, b.id));
 }
 
-export function LiveMenuList({ group, entries, ws, selectedId, apply, assetUrls, onClearSelection }: {
+export function LiveMenuList({ group, entries, ws, selectedId, apply, assetUrls, onClearSelection, focusDestination }: {
   group: StationMenuGroup; entries: readonly NavigationEntry[]; ws: StationWorkspace; selectedId: string | null;
   apply: (result: CommandResult) => boolean;
   assetUrls: ReadonlyMap<string, string>;
   onClearSelection: () => void;
+  focusDestination: string | null;
 }) {
   const data = ws.draft.data;
   const [editor, setEditor] = useState<{ menuId: string | null } | null>(null);
@@ -92,7 +94,14 @@ export function LiveMenuList({ group, entries, ws, selectedId, apply, assetUrls,
   const visibleRows = found.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const { label, Icon, categoryId, hint } = stationMenuGroups.find(item => item.id === group)!;
 
-  if (selected && !editor) return <>
+  if (selected && !editor) {
+    const destinationIds = selected.target.kind === 'destinations' ? selected.target.destinationIds : [];
+    const destinations = data.destinations.filter(destination => destinationIds.includes(destination.id));
+    const operations = group === 'facilities' ? <PrivateFacilityDetails key={selected.id} ws={ws} apply={apply} destinations={destinations} /> :
+      group === 'exits' ? <PrivateExitSummary key={selected.id} ws={ws} apply={apply} exitId={selected.id} /> :
+      <PrivateTransportDetails key={selected.id} ws={ws} apply={apply} menuId={selected.id} type={transportType(selected)} destinations={destinations}
+        exits={stationMenus(data, 'exits')} />;
+    return <>
     <div className="adm-main-head live-record-heading">
       <PageTitle title={selected.name.ko || selected.id}
         count={selected.target.kind === 'destinations' ? selected.target.destinationIds.length : 0} code={selected.id} />
@@ -100,8 +109,9 @@ export function LiveMenuList({ group, entries, ws, selectedId, apply, assetUrls,
       <Button size="s" variant="secondary" onClick={() => setEditor({ menuId: selected.id })}>목적지·메뉴 관리</Button>
     </div>
     <LiveMenuDetails ws={ws} apply={apply} entry={selected} categoryId={categoryId} assetUrls={assetUrls}
-      transport={group === 'transport' ? transportType(selected) : undefined} />
-  </>;
+      transport={group === 'transport' ? transportType(selected) : undefined} operations={operations} focusDestination={focusDestination} />
+    </>;
+  }
 
   if (editor) return <>
     <div className="adm-main-head live-record-heading">

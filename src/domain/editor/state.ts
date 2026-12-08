@@ -1,10 +1,12 @@
 import type { DraftEnvelope, StationDatasetContent } from '../../contract';
 import type { ObjectIdKind } from '../ids';
+import type { PrivateEditorData } from './privateData';
 
 /** envelope 밖 CMS 메타데이터. 계약 unknown-field 금지 때문에 draft와 분리해 저장합니다. */
 export interface EditorMeta {
   /** 종류별로 지금까지 발급한 최대 번호. 삭제된 ID 재사용을 막습니다. */
   issuedMax: Record<ObjectIdKind, number>;
+  privateEditor?: PrivateEditorData;
 }
 
 export interface StationWorkspace {

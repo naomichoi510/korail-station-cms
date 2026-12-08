@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { DirectedEdge, Point, StationNode, ViewBox } from '../../../contract';
 import { fitViewport, mapToScreen, panBy, quantizePoint, screenToMap, zoomAt, type Size, type Viewport } from '../../../domain/coords/viewport';
 import { nodeType, nodeTypeTitle, type NodeType } from '../data/routeView';
@@ -27,6 +27,9 @@ export interface RouteMapProps {
   /** 지도 위에 떠 있는 패널이 가리는 폭(px). 맞춤·이동 때 이 안쪽을 기준으로 함 */
   insets?: (width: number) => { left: number; right: number; top: number; bottom: number };
   label?: string;
+  overlay?: (project: (point: Point) => Point, scale: number,
+    locate: (point: Point) => Point) => ReactNode;
+  onArtworkDrop?: (point: Point, tool: string) => void;
 }
 
 const ZOOM_STEP = 1.25;
@@ -209,6 +212,16 @@ export function RouteMap(p: RouteMapProps) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerLeave={() => setCursor(null)}
+        onDragOver={e => {
+          if (p.onArtworkDrop && e.dataTransfer.types.includes('application/x-cms-map-tool')) e.preventDefault();
+        }}
+        onDrop={e => {
+          const tool = e.dataTransfer.getData('application/x-cms-map-tool');
+          if (!p.onArtworkDrop || !tool) return;
+          e.preventDefault();
+          const point = toMap(e);
+          if (point) p.onArtworkDrop(point, tool);
+        }}
       >
         {vp &&
           (mapUrl ? (
@@ -224,6 +237,7 @@ export function RouteMap(p: RouteMapProps) {
           ))}
         {vp && (
           <svg className="route-map__overlay" aria-hidden="true">
+            {p.overlay?.(scr, vp.scale, point => quantizePoint(screenToMap(point, viewBox, vp)))}
             {edges.map((edge) => {
               if (edge.geometry.length < 2 || drawn.has(edge.id)) return null;
               const rev = edge.reverseEdgeId ? byId.get(edge.reverseEdgeId) : undefined;
