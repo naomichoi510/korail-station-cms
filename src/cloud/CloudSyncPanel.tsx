@@ -1,53 +1,139 @@
 import { useEffect, useRef, useState } from 'react';
 import type { StationWorkspace } from '../domain/editor/state';
-import { createStationCloudClient } from './client';
-import type { SavedRevision } from './client';
+import { browserDecode } from '../exchange/rasterFile';
+import { importStationZip } from '../exchange/stationZip';
+import { downloadBytes } from '../ui/workspace/download';
+import { createStationCloudClient, type SavedRevision } from './client';
 
-/** 브라우저 자동 저장/ZIP 백업과 독립된 명시적 클라우드 저장입니다. */
+const messages = {
+  disabled: '클라우드 API가 설정되지 않았습니다.',
+  loading: '서버 저장 상태를 확인하는 중입니다.',
+  ready: '서버 상태를 확인했습니다. 클라우드 저장은 직접 실행합니다.',
+  saving: '파일과 초안을 저장하는 중입니다.',
+  saved: '클라우드에 저장했습니다. 운영 게시 미승인입니다.',
+  conflict: '다른 편집자가 먼저 저장했습니다. 로컬 ZIP을 보존하고 최신 서버 ZIP과 비교하세요.',
+  rights: '새 사진·지도의 사용 권한 승인이 필요해 업로드를 차단했습니다. 로컬 데이터와 이전 서버 버전은 유지됩니다. 실제 자료를 합성 자료로 자동 변경하지 않습니다.',
+  error: '클라우드 연결 또는 서버 응답을 확인하지 못했습니다. 로컬 데이터는 유지됩니다.',
+  authentication: 'Cloudflare Access 로그인 또는 이 역사에 대한 관리자 권한을 확인하세요.',
+  requesting: '게시 검사를 요청하는 중입니다.',
+  blocked: '게시 필수 조건을 충족하지 못했습니다. 저장된 초안은 유지됩니다.',
+  requested: '게시 담당자의 별도 승인을 기다립니다.',
+  downloading: '서버 ZIP을 내려받아 구조와 자산을 검사하는 중입니다.',
+} as const;
+type CloudStatus = keyof typeof messages;
+
+function errorStatus(error: unknown): CloudStatus {
+  switch (error instanceof Error ? error.message : '') {
+    case 'cloud-http-409': return 'conflict';
+    case 'media-rights-required': return 'rights';
+    case 'cloud-http-401':
+    case 'cloud-http-403': return 'authentication';
+    default: return 'error';
+  }
+}
+
 export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
   const origin = import.meta.env.VITE_STATION_API_ORIGIN as string | undefined;
-  const [status, setStatus] = useState(origin ? 'loading' : 'disabled');
+  const [status, setStatus] = useState<CloudStatus>(origin ? 'loading' : 'disabled');
   const [saved, setSaved] = useState<SavedRevision | null>(null);
   const [savedWorkspace, setSavedWorkspace] = useState<StationWorkspace | null>(null);
+  const [acknowledged, setAcknowledged] = useState<string | null>(null);
+  const [downloaded, setDownloaded] = useState<string | null>(null);
   const generation = useRef<object>({});
   const station = workspace.draft.data.station.id;
+
   useEffect(() => {
     const request = (generation.current = {});
     if (origin) void Promise.resolve().then(() => createStationCloudClient(origin).current(station)).then(value => {
       if (request === generation.current) { setSaved(value); setStatus('ready'); }
-    }).catch(() => { if (request === generation.current) setStatus('error'); });
+    }).catch(error => { if (request === generation.current) setStatus(errorStatus(error)); });
     return () => { generation.current = {}; };
   }, [origin, station]);
-  async function save() {
+
+  async function refresh() {
     if (!origin) return;
-    const captured = workspace, request = (generation.current = {}); setStatus('saving');
+    const request = (generation.current = {});
+    setStatus('loading');
+    setSaved(null);
+    setSavedWorkspace(null);
+    setAcknowledged(null);
+    setDownloaded(null);
+    try {
+      const value = await createStationCloudClient(origin).current(station);
+      if (request === generation.current) { setSaved(value); setStatus('ready'); }
+    } catch (error) { if (request === generation.current) setStatus(errorStatus(error)); }
+  }
+
+  async function download() {
+    if (!origin || !saved) return;
+    const request = (generation.current = {});
+    const revision = saved.revision;
+    setStatus('downloading');
+    try {
+      const bytes = await createStationCloudClient(origin).downloadDraft(station, revision);
+      const inspected = await importStationZip(bytes, { parser: new DOMParser(), decode: browserDecode });
+      if (!inspected.ok || inspected.summary.stationId !== station) throw Error('invalid-cloud-archive');
+      if (request !== generation.current) return;
+      downloadBytes(bytes, `${station}-cloud-${revision}.zip`, 'application/zip');
+      setDownloaded(revision);
+      setStatus('ready');
+    } catch (error) { if (request === generation.current) setStatus(errorStatus(error)); }
+  }
+
+  const comparable = saved && savedWorkspace === null;
+  const savable = ['ready', 'saved', 'blocked', 'requested', 'rights'].includes(status) && (!comparable || acknowledged === saved.revision);
+  async function save() {
+    if (!origin || !savable) return;
+    const captured = workspace;
+    const request = (generation.current = {});
+    setStatus('saving');
     try {
       const result = await createStationCloudClient(origin).save(captured, saved?.revision ?? null);
       if (request !== generation.current) return;
-      setSaved(result); setSavedWorkspace(captured); setStatus('saved');
-    } catch (error) { if (request === generation.current) setStatus(error instanceof Error && error.message === 'cloud-http-409' ? 'conflict' : error instanceof Error && error.message === 'media-rights-required' ? 'rights' : 'error'); }
+      setSaved(result);
+      setSavedWorkspace(captured);
+      setStatus('saved');
+    } catch (error) {
+      if (request !== generation.current) return;
+      const failure = errorStatus(error);
+      if (failure === 'conflict') {
+        setSavedWorkspace(null);
+        setAcknowledged(null);
+        setDownloaded(null);
+      }
+      setStatus(failure);
+    }
   }
+
   async function publication() {
-    if (!origin || !saved) return;
-    setStatus('requesting'); const request = (generation.current = {});
+    if (!origin || !saved || savedWorkspace !== workspace) return;
+    setStatus('requesting');
+    const request = (generation.current = {});
     try {
       const result = await createStationCloudClient(origin).requestPublication(station, saved.revision);
       if (request === generation.current) setStatus(result.status === 'blocked' ? 'blocked' : 'requested');
-    } catch { if (request === generation.current) setStatus('error'); }
+    } catch (error) { if (request === generation.current) setStatus(errorStatus(error)); }
   }
-  const busy = ['loading', 'saving', 'requesting'].includes(status);
+
+  const busy = ['loading', 'saving', 'requesting', 'downloading'].includes(status);
   return <section className="stack" aria-label="클라우드 저장" data-testid="cloud-sync-panel">
     <h2>클라우드 저장</h2>
-    <p className="muted small">브라우저 자동 저장·ZIP 백업은 유지됩니다. 클라우드 저장과 운영 공개 승인은 별개입니다.</p>
-    <p role="status">{({ disabled: '클라우드 API가 설정되지 않았습니다.', loading: '서버 저장 상태를 확인하는 중입니다.', ready: '저장할 수 있습니다.', saving: '파일과 초안을 저장하는 중입니다.',
-      saved: '클라우드에 저장했습니다. 운영 게시 미승인입니다.', conflict: '다른 편집자가 먼저 저장했습니다. 로컬 ZIP을 보존하고 서버 버전을 비교해 주세요. 자동 덮어쓰기는 하지 않습니다.',
-      rights: '새 사진·지도의 사용 권한 승인이 필요해 업로드를 차단했습니다. 로컬 데이터와 이전 서버 버전은 유지됩니다. 실제 자료를 합성 자료로 자동 변경하지 않습니다.',
-      error: '저장·인증 상태를 확인하지 못했습니다. 로컬 데이터와 이전 서버 버전은 유지됩니다.', requesting: '게시 검사를 요청하는 중입니다.', blocked: '게시 필수 조건을 충족하지 못했습니다. 저장된 초안은 유지됩니다.', requested: '게시 담당자의 별도 승인을 기다립니다.',
-    } as Record<string, string>)[status]}</p>
-    {saved && <p className="small" style={{ overflowWrap: 'anywhere' }} data-testid="saved-cloud-revision">저장 revision: {saved.revision}</p>}
+    <p className="muted small">브라우저 자동 저장·ZIP 백업·클라우드 저장·운영 공개 승인은 각각 별개입니다.</p>
+    <p role="status">{messages[status]}</p>
+    {saved && <p className="small" style={{ overflowWrap: 'anywhere' }} data-testid="saved-cloud-revision">서버 revision: {saved.revision}</p>}
     {savedWorkspace && savedWorkspace !== workspace && <p className="small">저장 후 추가 로컬 수정이 있습니다. 위 revision은 이전 snapshot입니다.</p>}
-    <button type="button" onClick={() => void save()} disabled={!origin || busy || ['error', 'conflict', 'rights'].includes(status)}>클라우드에 저장</button>
-    <button type="button" onClick={() => void publication()} disabled={!origin || !saved || busy || savedWorkspace !== workspace}>게시 검토 요청</button>
-    <p className="small">실제 게시 버튼은 제공하지 않습니다. 인증된 게시 담당자와 서버 검증·운영 승인이 필요합니다.</p>
+    <div className="row wrap">
+      <button type="button" className="btn-secondary" onClick={() => void refresh()} disabled={!origin || busy}>현재 revision 다시 확인</button>
+      <button type="button" className="btn-secondary" onClick={() => void download()} disabled={!saved || busy || status === 'conflict'}>서버 ZIP 내려받기</button>
+    </div>
+    {saved && downloaded === saved.revision && <p>서버 ZIP을 내려받았습니다. 로컬 복원은 백업·가져오기에서 확인 후 실행하세요.</p>}
+    {comparable && status !== 'conflict' && <label className="check">
+      <input type="checkbox" checked={acknowledged === saved.revision} disabled={busy || downloaded !== saved.revision}
+        onChange={(e) => setAcknowledged(e.target.checked ? saved.revision : null)} />
+      서버 ZIP과 비교했고 이 revision을 현재 로컬 초안으로 교체하는 데 동의합니다.
+    </label>}
+    <button type="button" onClick={() => void save()} disabled={!origin || busy || !savable}>클라우드에 저장</button>
+    <button type="button" onClick={() => void publication()} disabled={!origin || !saved || busy || savedWorkspace !== workspace || !savable}>게시 검토 요청</button>
+    <p className="small">운영 게시에는 게시 담당자와 서버 검증·운영 승인이 필요합니다.</p>
   </section>;
 }

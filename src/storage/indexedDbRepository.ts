@@ -29,7 +29,7 @@ interface FileRecord {
 export interface WorkspaceRepository {
   list(): Promise<{ id: string; name: LocalizedText; savedAt: string }[]>;
   load(stationId: string): Promise<StationWorkspace | null>;
-  save(ws: StationWorkspace): Promise<void>;
+  save(ws: StationWorkspace, expected?: StationWorkspace | null): Promise<void>;
   remove(stationId: string): Promise<void>;
 }
 
@@ -80,7 +80,7 @@ function makeRepository(db: IDBDatabase): WorkspaceRepository {
       return { draft: rec.draft, meta: rec.meta, files: new Map(fileRecs.map((f) => [f.path, f.blob])) };
     },
 
-    async save(ws) {
+    async save(ws, expected) {
       const stationId = ws.draft.data.station.id;
       if (ws.draft.kind !== 'draft' || ws.draft.schemaVersion !== '1.1') throw new Error('1.1 draft만 저장할 수 있습니다.');
       const referenced = new Set(ws.draft.data.assets.map((a) => a.path));
@@ -88,13 +88,22 @@ function makeRepository(db: IDBDatabase): WorkspaceRepository {
       const tx = db.transaction([DRAFTS, FILES], 'readwrite');
       const finished = done(tx);
       try {
+        const drafts = tx.objectStore(DRAFTS);
+        if (expected !== undefined) {
+          const current = await req(drafts.get(stationId) as IDBRequest<DraftRecord | undefined>);
+          if (expected === null ? Boolean(current) : !current ||
+            JSON.stringify(current.draft) !== JSON.stringify(expected.draft) ||
+            JSON.stringify(current.meta) !== JSON.stringify(expected.meta)) {
+            throw new Error('다른 탭에서 이 역사 초안을 변경했습니다. 현재 작업을 ZIP으로 백업한 뒤 최신 초안과 비교하세요.');
+          }
+        }
         const files = tx.objectStore(FILES);
         files.delete(IDBKeyRange.bound([stationId, ''], [stationId, '\uffff']));
         for (const [path, blob] of ws.files) files.put({ stationId, path, blob } satisfies FileRecord);
-        tx.objectStore(DRAFTS).put({ stationId, draft: ws.draft, meta: ws.meta, savedAt: new Date().toISOString() } satisfies DraftRecord);
+        drafts.put({ stationId, draft: ws.draft, meta: ws.meta, savedAt: new Date().toISOString() } satisfies DraftRecord);
       } catch (e) {
         // 요청 생성 중 오류(DataCloneError 등)는 트랜잭션을 자동 취소하지 않으므로 직접 취소해 이전 상태를 보존합니다.
-        tx.abort();
+        try { tx.abort(); } catch { /* 요청 실패로 이미 중단된 트랜잭션입니다. */ }
         await finished.catch(() => undefined);
         throw e;
       }

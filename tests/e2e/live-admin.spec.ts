@@ -1,0 +1,228 @@
+import { readFileSync } from 'node:fs';
+import { unzipSync } from 'fflate';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { DraftEnvelope } from '../../src/contract';
+
+test.use({ actionTimeout: 10000 });
+
+const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect width="200" height="100" fill="#eee"/></svg>');
+const safeMap = { name: 'synthetic.svg', mimeType: 'image/svg+xml', buffer: svg };
+const unsafeMap = { name: 'unsafe.svg', mimeType: 'image/svg+xml',
+  buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><style>rect{fill:red}</style></svg>') };
+
+function panel(page: Page, name: string) {
+  return page.getByRole('navigation', { name: '관리자 화면' }).getByRole('button', { name, exact: true });
+}
+
+async function createStation(page: Page, id: string) {
+  await page.getByRole('button', { name: /^역 선택:/ }).click();
+  await expect(page.getByRole('option', { name: /TEST/ })).toHaveCount(0);
+  await page.getByRole('button', { name: '역 추가' }).click();
+  const form = page.getByRole('form', { name: '역 추가' });
+  await form.getByRole('textbox', { name: '역 이름 한국어' }).fill('합성 검증역');
+  await form.getByRole('textbox', { name: '역 이름 영어' }).fill('Synthetic test station');
+  await form.getByRole('textbox', { name: '역 ID' }).fill(id);
+  await form.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(page.getByTestId('live-draft')).toContainText(id);
+}
+
+async function addFloor(page: Page, number: number) {
+  await page.getByRole('button', { name: '층 추가', exact: true }).click();
+  const form = page.getByRole('form', { name: '층 추가' });
+  await form.getByLabel('층 번호').fill(String(number));
+  await form.getByLabel('이름(한국어)').fill(`합성 ${number}층`);
+  await form.getByLabel('이름(영어)').fill(`Synthetic floor ${number}`);
+  await form.getByLabel('평면도 SVG').setInputFiles(safeMap);
+  await form.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(form).toHaveCount(0);
+}
+
+async function commitText(field: Locator, value: string) {
+  await field.fill(value);
+  await field.press('Tab');
+}
+
+async function addNode(page: Page, type: string, fraction: number) {
+  await page.getByRole('button', { name: '지점 추가', exact: true }).click();
+  const choices = page.getByRole('menu', { name: '어떤 지점인가요?' });
+  await choices.getByRole('menuitemradio', { name: new RegExp(type) }).click();
+  const img = page.locator('img.route-map__image');
+  await expect(img).toBeVisible();
+  const box = (await img.boundingBox())!;
+  await page.mouse.click(box.x + box.width * fraction, box.y + box.height * .5);
+}
+
+async function zipDownload(page: Page, station: string) {
+  const event = page.waitForEvent('download');
+  await page.getByRole('button', { name: `${station} ZIP 백업 내려받기` }).click();
+  const zip = readFileSync(await (await event).path());
+  const files = unzipSync(new Uint8Array(zip));
+  return { zip, files, draft: JSON.parse(Buffer.from(files['station.json']!).toString()) as DraftEnvelope };
+}
+
+test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를 편집하고 ZIP과 새 탭에서 복원합니다', async ({ page, browser }) => {
+  test.setTimeout(90000);
+  await page.goto('/');
+  await expect(page.getByTestId('live-admin')).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await createStation(page, 'SYNQA');
+  await panel(page, '층·지도').click();
+  await addFloor(page, 1);
+  await addFloor(page, 2);
+  await addFloor(page, 3);
+  await page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: '층 삭제', exact: true }).click();
+  await expect(page.getByRole('article', { name: '합성 3층 층' })).toHaveCount(0);
+  await page.getByRole('article', { name: '합성 1층 층' }).getByRole('button', { name: '지도 편집' }).click();
+  await page.getByRole('form', { name: '층 이름 수정' }).getByLabel('층 이름 한국어').fill('합성 출발층');
+  await page.getByRole('button', { name: '층 이름 적용' }).click();
+  await expect(page.getByRole('article', { name: '합성 출발층 층' })).toBeVisible();
+
+  const replacement = page.getByRole('form', { name: '평면도 교체' });
+  await replacement.locator('input').setInputFiles(unsafeMap);
+  await replacement.getByRole('button', { name: '평면도 교체', exact: true }).click();
+  await expect(replacement.getByRole('alert')).toContainText('style');
+  await replacement.locator('input').setInputFiles({ ...safeMap, buffer: Buffer.from(svg.toString().replace('#eee', '#ddd')) });
+  await replacement.getByRole('button', { name: '평면도 교체', exact: true }).click();
+  await expect(replacement.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.live-floor-picture')).toBeVisible();
+  await page.getByRole('form', { name: '축척' }).getByLabel('지도 1단위 = ? m').fill('0.25');
+  await page.getByRole('form', { name: '축척' }).getByLabel('축척 근거').fill('합성 검증 근거');
+  await page.getByRole('button', { name: '축척 저장' }).click();
+
+  await panel(page, '길안내 편집').click();
+  await addNode(page, 'QR', 0.25);
+  await commitText(page.getByLabel('이름 한국어', { exact: true }), '합성 출발점');
+  await commitText(page.getByLabel('이름 영어', { exact: true }), 'Synthetic start');
+  await addNode(page, '이동수단', 0.75);
+  await commitText(page.getByLabel('이름 한국어', { exact: true }), '합성 연결점');
+  await commitText(page.getByLabel('이름 영어', { exact: true }), 'Synthetic connector');
+  await page.getByRole('button', { name: '길 잇기' }).click();
+  await expect(page.getByRole('radio', { name: '단방향 →' })).toBeChecked();
+  await page.locator('[data-node-id="SYNQA-N001"]').click();
+  await page.locator('[data-node-id="SYNQA-N002"]').click();
+  await expect(page.locator('[data-edge-id="SYNQA-E001"]')).toBeVisible();
+  await expect(page.locator('[data-edge-id]')).toHaveCount(1);
+
+  const inspector = page.getByLabel('구간 정보');
+  await inspector.getByRole('tab', { name: '안내' }).click();
+  await expect(inspector).toContainText('미입력');
+  await inspector.locator('input[type=file]').setInputFiles('contract/v1.1/assets/TEST-A101.png');
+  await expect(inspector.getByLabel('구간 사진').locator('img')).toBeVisible();
+  await inspector.getByRole('button', { name: '화살표 넣기' }).click();
+  await inspector.locator('.photo-frame').click();
+  await expect(inspector.locator('.photo-arrow')).toBeVisible();
+  const alt = inspector.getByRole('group', { name: '사진 설명(대체텍스트)' });
+  await commitText(alt.getByLabel('한국어'), '합성 사진');
+  await commitText(alt.getByLabel('English'), 'Synthetic photo');
+  for (const [name, value] of Object.entries({
+    '안내 제목 한국어': '합성 제목', '안내 제목 영어': 'Synthetic title', '촬영 요구': '합성 자료 검사',
+    '안내 문구 한국어': '합성 안내', '안내 문구 영어': 'Synthetic instruction',
+  })) await commitText(inspector.getByLabel(name, { exact: true }), value);
+  await expect(inspector).not.toContainText('미입력');
+
+  await page.getByRole('listbox', { name: '층 목록' }).getByRole('option', { name: /합성 2층/ }).click();
+  await addNode(page, '이동수단', 0.65);
+  await page.getByLabel('목적지', { exact: true }).check();
+  await page.getByRole('listbox', { name: '층 목록' }).getByRole('option', { name: /합성 출발층/ }).click();
+  await page.locator('[data-node-id="SYNQA-N002"]').click();
+  await expect(page.getByRole('button', { name: '이 방향 연결' })).toBeDisabled();
+  await page.getByLabel('연결할 다른 층 이동수단').selectOption('SYNQA-N003');
+  await page.getByLabel('층간 구간 종류').selectOption('stairs');
+  await page.getByRole('button', { name: '이 방향 연결' }).click();
+  await page.getByRole('tab', { name: /구간/ }).click();
+  await page.getByRole('button', { name: /SYNQA-E002/ }).click();
+  const distance = inspector.getByRole('form', { name: '구간 실측 거리' });
+  await distance.getByLabel('실측 거리(m)').fill('8.123');
+  await distance.getByLabel('실측 근거').fill('합성 층간 근거');
+  await distance.getByRole('button', { name: '거리 적용' }).click();
+
+  await panel(page, 'QR·목적지·메뉴').click();
+  const qrForm = page.getByRole('form', { name: '새 QR' });
+  for (const id of ['SYN-A', 'SYN-B', 'SYN-A']) {
+    await qrForm.getByLabel('QR ID').fill(id);
+    await qrForm.getByLabel('출발 지점').selectOption('SYNQA-N001');
+    await qrForm.getByRole('button', { name: '등록' }).click();
+  }
+  await expect(page.getByRole('alert')).toContainText('이미 등록된');
+  const destination = page.getByRole('form', { name: '새 목적지', exact: true });
+  await destination.getByLabel('도착 지점').selectOption('SYNQA-N003');
+  await destination.getByLabel('목적지 이름 한국어').fill('합성 목적지');
+  await destination.getByRole('button', { name: '등록' }).click();
+  const category = page.getByRole('form', { name: '새 카테고리' });
+  await category.getByLabel('카테고리 ID').fill('facilities');
+  await category.getByLabel('카테고리 이름 한국어').fill('합성 시설');
+  await category.getByRole('button', { name: '등록' }).click();
+  const menu = page.getByRole('form', { name: '새 목적지 메뉴' });
+  await menu.getByLabel('메뉴 ID').fill('synthetic-item');
+  await menu.getByLabel('카테고리', { exact: false }).selectOption('facilities');
+  await menu.getByLabel(/합성 목적지/).check();
+  await menu.getByRole('button', { name: '등록' }).click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('form', { name: 'SYNQA-D001' }).getByRole('button', { name: '삭제' }).click();
+  await expect(page.getByRole('alert')).toContainText('목적지에 연결된 메뉴');
+
+  await expect(page.getByRole('status').filter({ hasText: '이 브라우저에 저장됨' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('live-draft')).toContainText('SYNQA');
+  await panel(page, '백업·클라우드').click();
+  await expect(page.getByLabel('초안 구조 검사')).toContainText('참조 오류가 없습니다');
+  const { zip, files, draft } = await zipDownload(page, 'SYNQA');
+  expect(draft.schemaVersion).toBe('1.1');
+  expect(draft.data.floors).toHaveLength(2);
+  expect(draft.data.qrLocations.map(q => [q.id, q.nodeId])).toEqual([['SYN-A', 'SYNQA-N001'], ['SYN-B', 'SYNQA-N001']]);
+  expect(draft.data.edges).toHaveLength(2);
+  expect(draft.data.edges[0]).toMatchObject({ reverseEdgeId: null, guide: {
+    title: { ko: '합성 제목', en: 'Synthetic title' }, instruction: { ko: '합성 안내', en: 'Synthetic instruction' },
+    arrow: { photoRevision: draft.data.edges[0]!.guide.photo!.assetRevision },
+  } });
+  expect(draft.data.edges[1]).toMatchObject({ kind: 'stairs', geometry: [], reverseEdgeId: null, distanceMeters: { value: 8.123, source: 'survey' } });
+  expect(draft.data.navigationEntries[0]?.target).toEqual({ kind: 'destinations', destinationIds: ['SYNQA-D001'] });
+  expect(Object.keys(files)).toHaveLength(4);
+
+  const fresh = await browser.newPage({ baseURL: new URL(page.url()).origin });
+  try {
+    await fresh.goto('/');
+    await panel(fresh, '백업·클라우드').click();
+    const input = fresh.getByLabel('백업과 가져오기').locator('input[type=file]');
+    await input.setInputFiles({ name: 'synthetic.zip', mimeType: 'application/zip', buffer: zip });
+    await fresh.getByRole('alertdialog', { name: '가져오기 확인' }).getByRole('button', { name: '가져오기', exact: true }).click();
+    await expect(fresh.getByTestId('live-draft')).toContainText('SYNQA');
+    await input.setInputFiles({ name: 'invalid.zip', mimeType: 'application/zip', buffer: Buffer.from('damaged') });
+    await expect(fresh.getByLabel('가져오기 실패')).toContainText('기존 데이터는 바뀌지 않았습니다.');
+    expect((await zipDownload(fresh, 'SYNQA')).draft).toEqual(draft);
+    await fresh.getByRole('button', { name: '호환 편집 열기' }).click();
+    await expect(fresh.getByRole('combobox', { name: '역사' })).toHaveValue('SYNQA');
+    await expect(fresh.locator('[data-node-id="SYNQA-N001"]')).toBeVisible();
+  } finally {
+    await fresh.close();
+  }
+});
+
+test('저장이 실패하면 완료를 표시하지 않고 같은 초안 수동 재시도와 이후 수정을 보존합니다', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = IDBObjectStore.prototype.put;
+    let failed = false;
+    IDBObjectStore.prototype.put = function (value: { stationId?: string }, key?: IDBValidKey) {
+      if (!failed && this.name === 'drafts' && value?.stationId === 'SYNERR') {
+        failed = true;
+        throw new DOMException('합성 저장 실패', 'QuotaExceededError');
+      }
+      return original.call(this, value, key);
+    };
+  });
+  await page.goto('/');
+  await createStation(page, 'SYNERR');
+  const status = page.locator('.save-state');
+  await expect(status).toContainText('저장 실패');
+  await expect(status).not.toContainText('저장됨');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(status).toContainText('이 브라우저에 저장됨');
+  const name = page.getByRole('form', { name: '역 이름 수정' });
+  await name.getByLabel('역 이름 한국어').fill('갱신된 합성역');
+  await name.getByRole('button', { name: '역 이름 적용' }).click();
+  await expect(page.getByRole('button', { name: /^역 선택: 갱신된 합성역/ })).toBeVisible();
+  await expect(status).toContainText('이 브라우저에 저장됨');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^역 선택: 갱신된 합성역/ })).toBeVisible();
+});

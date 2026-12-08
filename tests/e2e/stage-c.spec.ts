@@ -21,7 +21,7 @@ async function clickMap(page: Page, x: number, y: number) {
 }
 
 test('사진 연결·화살표·교체·지점에서 방향별 사진, 새로고침 후 복원', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?editor=compat');
   await expect(page.getByRole('status').filter({ hasText: '이 브라우저에 저장됨' })).toBeVisible();
   await page.getByRole('button', { name: '+ 새 역사' }).click();
   await page.getByLabel('역 ID').fill('QAS');
@@ -34,6 +34,7 @@ test('사진 연결·화살표·교체·지점에서 방향별 사진, 새로고
   await clickMap(page, 200, 300);
   await clickMap(page, 500, 300);
   await page.getByRole('button', { name: '구간 잇기 (E)' }).click();
+  await page.getByLabel('반대 방향도 만들기').check();
   await page.locator('[data-node-id="QAS-N001"]').click();
   await page.locator('[data-node-id="QAS-N002"]').click();
   await page.keyboard.press('Escape');

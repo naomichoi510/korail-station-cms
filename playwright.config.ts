@@ -1,15 +1,20 @@
 import { defineConfig } from '@playwright/test';
 
+const port = Number(process.env.CMS_E2E_PORT ?? 5173);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('CMS_E2E_PORT 범위를 확인하세요.');
+const baseURL = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL,
     viewport: { width: 1440, height: 900 },
     channel: process.env.PW_CHANNEL ?? 'chrome',
   },
   webServer: {
-    command: 'npx vite --host 127.0.0.1 --port 5173 --strictPort',
-    url: 'http://127.0.0.1:5173',
-    reuseExistingServer: true,
+    command: `npx vite --host 127.0.0.1 --port ${port} --strictPort`,
+    url: baseURL,
+    reuseExistingServer: false,
+    env: { VITE_STATION_API_ORIGIN: 'http://127.0.0.1:49185' },
   },
 });

@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DirectedEdge, EdgeKind, LocalizedText, Point, StationNode } from '../../../contract';
-import { addEdge, addNode, deleteEdge, deleteNode, setEdgeMidpoints, updateEdge, updateEdgeGuideText, updateNode, moveNode } from '../../../domain/editor/commands';
-import { attachEdgePhoto, detachEdgePhoto } from '../../../domain/editor/photos';
+import { addEdge, addNode, deleteEdge, deleteNode, setEdgeMidpoints, setSurveyDistance, updateEdge, updateEdgeGuideText, updateNode, moveNode } from '../../../domain/editor/commands';
+import { attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt } from '../../../domain/editor/photos';
 import type { CommandResult, StationWorkspace } from '../../../domain/editor/state';
 import { browserDecode, inspectRasterFile } from '../../../exchange/rasterFile';
 import { EDGE_KIND_LABELS } from '../../panels/EdgeEditor';
+import { PhotoPanel } from '../../panels/PhotoPanel';
+import { guideMissing } from '../../../domain/guideStatus';
 import { Button } from '../components/Button';
 import { ConfirmDeleteModal } from '../components/ConfirmDelete';
 import { Input } from '../components/Controls';
 import { FloorRows } from '../components/FloorRows';
 import { RouteMap, type RouteMode } from '../components/RouteMap';
-import { edgeDone, formatMeters, nodeDone, nodePhotoCount, nodeType, NODE_TYPES, rolesForType, type NodeType } from '../data/routeView';
+import { edgeDone, formatMeters, nodeDone, nodePhotoCount, NODE_TYPES, rolesForType, type NodeType } from '../data/routeView';
 import { IconChevronDown14, IconChevronRight14, IconImage16 } from '../icons';
 import type { FloorMenuAction } from './MapEditScreen';
 
@@ -38,13 +40,7 @@ const STEP_FREE: { value: boolean | null; label: string }[] = [
 ];
 const STATUS_LABELS: Record<DirectedEdge['status'], string> = { open: '통행 가능', closed: '폐쇄', unknown: '확인 필요' };
 
-/** 층 사이 이동수단 연결의 구간 종류: 지점 이름으로 고르고, 모르면 엘리베이터. 구간 탭에서 바꿀 수 있음 (TODO(spec)) */
-function connectorKind(name: string): EdgeKind {
-  if (name.includes('에스컬레이터')) return 'escalator';
-  if (name.includes('계단')) return 'stairs';
-  if (name.includes('경사로')) return 'ramp';
-  return 'elevator';
-}
+const CONNECTOR_KINDS = ['stairs', 'escalator', 'elevator', 'ramp'] as const;
 
 /**
  * 길안내 편집 (Figma 558:7153 · 558:7385 · 558:7269 · 558:7827).
@@ -70,7 +66,7 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
   const [nodeId, setNodeId] = useState<string | null>(null);
   const [edgeId, setEdgeId] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const [twoWay, setTwoWay] = useState(true);
+  const [twoWay, setTwoWay] = useState(false);
   const [focus, setFocus] = useState<{ point: Point; key: number } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'node' | 'edge'; id: string } | null>(null);
 
@@ -179,7 +175,7 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
             [
               ['all', '전체', counts.all],
               ['todo', '미완료', counts.all - counts.done],
-              ['done', '완료', counts.done],
+              ['done', '안내 입력됨', counts.done],
             ] as const
           ).map(([f, label, n]) => (
             <button key={f} type="button" role="radio" aria-checked={filter === f} className={filter === f ? 'segment is-on' : 'segment'} onClick={() => setFilter(f)}>
@@ -323,30 +319,14 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
               : `${(() => {
                   const e = data.edges.find((x) => x.id === confirm.id);
                   return e ? `${name(e.fromNodeId)} → ${name(e.toNodeId)}` : confirm.id;
-                })()} 구간${data.edges.find((x) => x.id === confirm.id)?.reverseEdgeId ? '(반대 방향 포함)' : ''}을 삭제할까요?`
+                })()} 구간을 삭제할까요?`
           }
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
             const c = confirm;
             setConfirm(null);
-            let next = ws;
-            // '전체 삭제' = 기존 deleteEdge를 차례로 부른 뒤 deleteNode (QR·목적지 연결이 남아 있으면 기존 규칙대로 막힘)
-            const ids =
-              c.kind === 'node'
-                ? data.edges.filter((e) => e.fromNodeId === c.id || e.toNodeId === c.id).map((e) => e.id)
-                : [c.id, data.edges.find((x) => x.id === c.id)?.reverseEdgeId].filter((x): x is string => !!x);
-            for (const id of ids) {
-              if (!next.draft.data.edges.some((e) => e.id === id)) continue;
-              const r = deleteEdge(next, id);
-              if (!run(r)) return;
-              if (r.ok) next = r.value;
-            }
-            if (c.kind === 'node') {
-              const r = deleteNode(next, c.id);
-              if (r.ok) next = r.value;
-              else run(r);
-            }
-            p.onWorkspace(next);
+            const result = c.kind === 'node' ? deleteNode(ws, c.id) : deleteEdge(ws, c.id);
+            if (!apply(result)) return;
             setNodeId(null);
             setEdgeId(null);
           }}
@@ -358,13 +338,15 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
 
 function ListRow({ title, sub, done, selected, onClick }: { title: string; sub: string; done: boolean; selected: boolean; onClick: () => void }) {
   return (
-    <button type="button" role="listitem" className={selected ? 'list-row is-selected' : 'list-row'} aria-current={selected || undefined} onClick={onClick}>
-      <span className="list-row__text">
-        <span className="list-row__title t-body-14-bold">{title}</span>
-        <span className="list-row__sub t-label-12-regular">{sub}</span>
-      </span>
-      <span className={done ? 'tag tag--done' : 'tag tag--todo'}>{done ? '완료' : '미완료'}</span>
-    </button>
+    <div role="listitem">
+      <button type="button" className={selected ? 'list-row is-selected' : 'list-row'} aria-current={selected || undefined} onClick={onClick}>
+        <span className="list-row__text">
+          <span className="list-row__title t-body-14-bold">{title}</span>
+          <span className="list-row__sub t-label-12-regular">{sub}</span>
+        </span>
+        <span className={done ? 'tag tag--done' : 'tag tag--todo'}>{done ? '안내 입력됨' : '미완료'}</span>
+      </button>
+    </div>
   );
 }
 
@@ -421,13 +403,13 @@ function CommitInput({ value, onCommit, ...rest }: { value: string; onCommit: (v
 function NodeInspector(p: InspectorBase & { node: StationNode; onSelectEdge: (id: string) => void }) {
   const { node, ws } = p;
   const data = ws.draft.data;
-  const type = nodeType(node);
   const setName = (patch: Partial<LocalizedText>) => p.onApply(updateNode(ws, node.id, { name: { ...node.name, ...patch } }));
   const linked = data.edges.filter((e) => e.fromNodeId === node.id || e.toNodeId === node.id);
-  // 이동수단: 다른 층의 이동수단 지점과 잇기 (기존 addEdge, 양방향)
-  const others = data.nodes.filter((n) => n.floorId !== node.floorId && nodeType(n) === 'transfer');
+  // 층간 연결은 관리자가 이동수단과 도착 지점을 명시합니다.
+  const others = data.nodes.filter((n) => n.floorId !== node.floorId && n.roles.includes('connector'));
   const floorName = (id: string) => data.floors.find((f) => f.id === id)?.name.ko ?? '';
-  const [target, setTarget] = useState(others[0]?.id ?? '');
+  const [target, setTarget] = useState('');
+  const [connector, setConnector] = useState<EdgeKind | ''>('');
   return (
     <aside className="route-panel route-panel--inspector" aria-label="지점 정보">
       <InspectorHeader kind="지점" floor={p.floorName} title={node.name.ko || '이름 없음'} code={node.id} />
@@ -447,13 +429,13 @@ function NodeInspector(p: InspectorBase & { node: StationNode; onSelectEdge: (id
         </section>
         <section className="inspector__sec">
           <h3 className="t-title-15-bold">역할</h3>
-          <SelectBox
-            label="역할"
-            value={type}
-            options={NODE_TYPES.map((t) => ({ value: t.type, label: `${t.title}(${t.description})` }))}
-            onChange={(v) => p.onApply(updateNode(ws, node.id, { roles: rolesForType(node.roles, v as NodeType) }))}
-          />
-          {type === 'transfer' && (
+          {NODE_TYPES.map(({ role, title }) => <label className="check" key={role}>
+            <input type="checkbox" checked={node.roles.includes(role)} onChange={e => p.onApply(updateNode(ws, node.id, {
+              roles: e.target.checked ? [...node.roles, role] : node.roles.filter(r => r !== role),
+            }))} />
+            {title}
+          </label>)}
+          {node.roles.includes('connector') && (
             <div className="inspector__inline">
               <SelectBox
                 label="연결할 다른 층 이동수단"
@@ -462,16 +444,20 @@ function NodeInspector(p: InspectorBase & { node: StationNode; onSelectEdge: (id
                 options={others.map((n) => ({ value: n.id, label: `${floorName(n.floorId)} ${n.name.ko || n.id}` }))}
                 onChange={setTarget}
               />
+              <SelectBox label="층간 구간 종류" value={connector} placeholder="종류 선택"
+                options={CONNECTOR_KINDS.map(kind => ({ value: kind, label: EDGE_KIND_LABELS[kind] }))}
+                onChange={value => setConnector(value as EdgeKind | '')} />
               <Button
                 size="s"
-                disabled={!target}
-                onClick={() =>
-                  p.onRun(addEdge(ws, node.id, target, { kind: connectorKind(node.name.ko), withReverse: true }), (v) => {
+                disabled={!others.some(n => n.id === target) || !connector}
+                onClick={() => {
+                  if (!connector) return;
+                  p.onRun(addEdge(ws, node.id, target, { kind: connector, withReverse: false }), (v) => {
                     p.onWorkspace(v.ws);
-                  })
-                }
+                  });
+                }}
               >
-                연결
+                이 방향 연결
               </Button>
             </div>
           )}
@@ -488,7 +474,7 @@ function NodeInspector(p: InspectorBase & { node: StationNode; onSelectEdge: (id
       </div>
       <footer className="inspector__foot">
         <Button variant="danger" onClick={p.onDelete}>
-          지점 전체 삭제
+          지점 삭제
         </Button>
       </footer>
     </aside>
@@ -514,7 +500,6 @@ function PathRow({ edge, url, onClick }: { edge: DirectedEdge; url: string | nul
 function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (id: string) => void; onNotice: (t: string) => void }) {
   const { edge, ws } = p;
   const [tab, setTab] = useState<'basic' | 'guide'>('basic');
-  const fileRef = useRef<HTMLInputElement>(null);
   const photoUrl = edge.guide.photo ? (p.photoUrls.get(edge.guide.photo.assetId) ?? null) : null;
   const mids = Math.max(0, edge.geometry.length - 2);
   const setInstruction = (patch: Partial<LocalizedText>) => p.onApply(updateEdgeGuideText(ws, edge.id, { instruction: { ...edge.guide.instruction, ...patch } }));
@@ -578,30 +563,11 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
               </button>
             </Prop>
             <Prop label="방향">
-              <div className="segmented segmented--s" role="radiogroup" aria-label="방향">
-                {(
-                  [
-                    [false, '단방향'],
-                    [true, '양방향'],
-                  ] as const
-                ).map(([v, label]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    role="radio"
-                    aria-checked={(edge.reverseEdgeId !== null) === v}
-                    className={(edge.reverseEdgeId !== null) === v ? 'segment is-on' : 'segment'}
-                    onClick={() => {
-                      if ((edge.reverseEdgeId !== null) === v) return;
-                      // 양방향 = 기존 addEdge로 반대 구간을 만듦(서로 자동 연결) · 단방향 = 기존 deleteEdge로 반대 구간 삭제
-                      if (v) p.onRun(addEdge(ws, edge.toNodeId, edge.fromNodeId, { kind: edge.kind, withReverse: false }), (r) => p.onWorkspace(r.ws));
-                      else p.onApply(deleteEdge(ws, edge.reverseEdgeId!));
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              {edge.reverseEdgeId ? <span>독립 반대 방향 {edge.reverseEdgeId}</span> :
+                <Button size="s" onClick={() => p.onRun(addEdge(ws, edge.toNodeId, edge.fromNodeId,
+                  { kind: edge.kind, withReverse: false }), result => p.onWorkspace(result.ws))}>
+                  반대 방향 별도 등록
+                </Button>}
             </Prop>
             <Prop label="구간 종류">
               <SelectBox
@@ -643,6 +609,18 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
               ) : (
                 <span className="is-muted t-body-13-regular">축척이 없어 계산 안 됨</span>
               )}
+              <form aria-label="구간 실측 거리" className="stack" onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                const meters = String(fd.get('meters') ?? '');
+                p.onApply(setSurveyDistance(ws, edge.id, meters ? Number(meters) : null, String(fd.get('evidence') ?? '')));
+              }}>
+                <label>실측 거리(m)<input name="meters" type="number" min=".001" step=".001"
+                  defaultValue={edge.distanceMeters?.source === 'survey' ? edge.distanceMeters.value : ''} /></label>
+                <label>실측 근거<input name="evidence"
+                  defaultValue={edge.distanceMeters?.source === 'survey' ? edge.distanceMeters.evidenceRef ?? '' : ''} /></label>
+                <Button htmlType="submit" size="s">거리 적용</Button>
+              </form>
             </Prop>
             <Prop label="중간점">
               <span className="prop-inline">
@@ -656,35 +634,20 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
         ) : (
           <>
             <section className="inspector__sec">
-              <h3 className="t-body-14-bold">
-                사진<span className="form-field__req">*</span>
-              </h3>
-              <div className="photo-upload-card">
-                {photoUrl ? <img src={photoUrl} alt={edge.guide.photo?.alt.ko || ''} /> : <IconImage16 />}
-                <span className="t-label-12-regular is-muted">{edge.guide.photo ? edge.guide.photo.assetId : `${edge.fromNodeId}-${edge.toNodeId.split('-').pop()}.jpg`}</span>
-                {edge.guide.photo && (
-                  <button type="button" className="photo-upload-card__del" aria-label="사진 삭제" onClick={() => p.onApply(detachEdgePhoto(ws, edge.id))}>
-                    <IconTrash />
-                  </button>
-                )}
-              </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) void pickPhoto(f);
-                }}
-              />
-              <Button onClick={() => fileRef.current?.click()}>사진 업로드</Button>
+              {guideMissing(edge).length > 0 && <p>미입력 {guideMissing(edge).join(' · ')}</p>}
+              <PhotoPanel edge={edge} photoUrl={photoUrl}
+                onPick={file => void pickPhoto(file)}
+                onRemove={() => p.onApply(detachEdgePhoto(ws, edge.id))}
+                onAlt={alt => p.onApply(setEdgePhotoAlt(ws, edge.id, alt))}
+                onArrow={arrow => p.onApply(setEdgeArrow(ws, edge.id, arrow))} />
             </section>
             <section className="inspector__sec">
               <h3 className="t-body-14-bold">
                 안내 문구<span className="form-field__req">*</span>
               </h3>
+              <CommitInput aria-label="안내 제목 한국어" value={edge.guide.title.ko} onCommit={ko => p.onApply(updateEdgeGuideText(ws, edge.id, { title: { ...edge.guide.title, ko } }))} />
+              <CommitInput aria-label="안내 제목 영어" value={edge.guide.title.en} onCommit={en => p.onApply(updateEdgeGuideText(ws, edge.id, { title: { ...edge.guide.title, en } }))} />
+              <CommitInput aria-label="촬영 요구" value={edge.guide.requiredPhoto} onCommit={requiredPhoto => p.onApply(updateEdgeGuideText(ws, edge.id, { requiredPhoto }))} />
               <CommitInput aria-label="안내 문구 한국어" value={edge.guide.instruction.ko} placeholder="예: 대합실에서 맞이방 쪽 통로에서 오른쪽으로 가주세요." onCommit={(ko) => setInstruction({ ko })} />
               <CommitInput aria-label="안내 문구 영어" value={edge.guide.instruction.en} placeholder="e.g. Corridor toward the concourse" onCommit={(en) => setInstruction({ en })} />
             </section>
@@ -693,7 +656,7 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
       </div>
       <footer className="inspector__foot">
         <Button variant="danger" onClick={p.onDelete}>
-          구간 전체 삭제
+          이 방향 구간 삭제
         </Button>
       </footer>
     </aside>
@@ -752,4 +715,3 @@ const IconPlusCircle = () => svg16('M8 5.3V10.7M5.3 8H10.7', <circle cx="8" cy="
 const IconConnect = () => svg16('M4 4.5h5.5a2 2 0 0 1 0 4H6.5a2 2 0 0 0 0 4H12', <><circle cx="3.5" cy="4.5" r="1.5" stroke="currentColor" strokeWidth="1.4" /><circle cx="12.5" cy="12.5" r="1.5" stroke="currentColor" strokeWidth="1.4" /></>);
 const IconTarget = () => svg16('M8 8h.01', <><circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.4" /><circle cx="8" cy="8" r="2.2" stroke="currentColor" strokeWidth="1.4" /></>);
 const IconArrow = () => svg16('M3 8h10M9 4l4 4-4 4');
-const IconTrash = () => svg16('M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5');

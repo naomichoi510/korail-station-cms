@@ -233,7 +233,7 @@ export function RouteMap(p: RouteMapProps) {
                 return (
                   <g key={edge.id} className={sel ? 'route-edge is-selected' : 'route-edge'}>
                     <EdgeLine pts={pts} offset={-2.6} id={edge.id} selected={edge.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.46} />
-                    <EdgeLine pts={pts} offset={2.6} id={rev.id} selected={rev.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.54} reverse />
+                    <EdgeLine pts={edgePoints(rev).map(scr)} offset={-2.6} id={rev.id} selected={rev.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.46} />
                   </g>
                 );
               }
@@ -335,10 +335,10 @@ function NodeShape({ type, x, y, big }: { type: NodeType; x: number; y: number; 
 }
 
 /** Figma `Edge` — 단방향 선 1줄 + 가운데 화살표, 양방향은 3px 간격 2줄 */
-function EdgeLine({ pts, offset, id, selected, onSelect, arrowAt, reverse = false }: { pts: Point[]; offset: number; id: string; selected: boolean; onSelect: (id: string) => void; arrowAt: number; reverse?: boolean }) {
-  const shifted = offsetLine(pts, reverse ? -offset : offset);
+function EdgeLine({ pts, offset, id, selected, onSelect, arrowAt }: { pts: Point[]; offset: number; id: string; selected: boolean; onSelect: (id: string) => void; arrowAt: number }) {
+  const shifted = offsetLine(pts, offset);
   const line = shifted.map((q) => `${q.x},${q.y}`).join(' ');
-  const a = along(shifted, reverse ? 1 - arrowAt : arrowAt);
+  const a = along(shifted, arrowAt);
   return (
     <g data-edge-id={id}>
       <polyline

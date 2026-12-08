@@ -70,11 +70,15 @@ describe('replaceFloorMap', () => {
     const r = replaceFloorMap(ws, 'TST-F001', map('c', 500, 300));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.references).toEqual(['TST-N002', 'TST-E001']);
-    // 범위 안이면 지점·축척은 그대로 두고 바꾼다
+    // 범위 안의 좌표는 그대로 두고 축척과 기존 환산 거리는 비웁니다.
     ws = must(setFloorScale(ws, 'TST-F001', 0.1, '시험 근거'));
     const ok = must(replaceFloorMap(ws, 'TST-F001', map('d', 1000, 600)));
     expect(ok.draft.data.nodes.map((n) => n.point)).toEqual(ws.draft.data.nodes.map((n) => n.point));
-    expect(ok.draft.data.floors[0]!.metersPerUnit).toBe(0.1);
+    expect(ok.draft.data.floors[0]!.metersPerUnit).toBeNull();
+    expect(ok.draft.data.floors[0]!.scaleEvidenceRef).toBeNull();
+    expect(ok.draft.data.edges[0]!.distanceMeters).toBeNull();
+    expect(ok.draft.data.nodes[0]!.revision).not.toBe(ws.draft.data.nodes[0]!.revision);
+    expect(ok.draft.data.edges[0]!.revision).not.toBe(ws.draft.data.edges[0]!.revision);
   });
 
   it('삭제한 Asset ID는 재사용하지 않는다', () => {

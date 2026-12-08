@@ -1,0 +1,126 @@
+import type { FormEvent, ReactNode } from 'react';
+import type { Category, Destination, LocalizedText, NavigationEntry, NodeRole, QrLocation } from '../../contract';
+import { deleteCategory, deleteDestination, deleteNavigationEntry, deleteQr, saveCategory, saveDestination, saveDestinationMenu, saveQr } from '../../domain/editor/commands';
+import type { CommandResult, Data, StationWorkspace } from '../../domain/editor/state';
+
+const field = (form: FormData, name: string) => String(form.get(name) ?? '');
+const localized = (form: FormData, name: string): LocalizedText => ({ ko: field(form, name + 'Ko'), en: field(form, name + 'En') });
+const optionalText = (value: LocalizedText) => value.ko || value.en ? value : null;
+
+export function BilingualFields({ name, label, value }: { name: string; label: string; value?: LocalizedText }) {
+  return <div className="live-fields">
+    <label>{label} 한국어<input name={name + 'Ko'} defaultValue={value?.ko} /></label>
+    <label>{label} 영어<input name={name + 'En'} defaultValue={value?.en} lang="en" /></label>
+  </div>;
+}
+
+function RecordForm({ title, onSave, onDelete, children }: {
+  title: string; onSave: (data: FormData) => boolean; onDelete?: () => void; children: ReactNode;
+}) {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (onSave(new FormData(form)) && !onDelete) form.reset();
+  }
+  return <form className="stack live-form" aria-label={title} onSubmit={submit}>
+    <h3>{title}</h3>
+    {children}
+    <div className="row">
+      <button type="submit">{onDelete ? '수정 적용' : '등록'}</button>
+      {onDelete && <button type="button" className="btn-secondary" onClick={() => {
+        if (window.confirm(`${title} 항목을 삭제하시겠습니까?`)) onDelete();
+      }}>삭제</button>}
+    </div>
+  </form>;
+}
+
+function NodeSelect({ data, role, value = '' }: { data: Data; role: Extract<NodeRole, 'qr' | 'destination'>; value?: string }) {
+  const nodes = data.nodes.filter(n => n.roles.includes(role) || n.id === value);
+  return <label>{role === 'qr' ? '출발 지점' : '도착 지점'}
+    <select name="node" defaultValue={value} required>
+      <option value="">지점 편집에서 역할을 지정한 뒤 선택하세요</option>
+      {nodes.map(n => <option key={n.id} value={n.id}>{n.name.ko || n.id} · {data.floors.find(f => f.id === n.floorId)?.name.ko || n.floorId} · {n.id}</option>)}
+    </select>
+  </label>;
+}
+
+type RecordProps = { ws: StationWorkspace; apply: (result: CommandResult) => boolean };
+
+function QrForm({ ws, apply, qr }: RecordProps & { qr?: QrLocation }) {
+  return <RecordForm title={qr?.id ?? '새 QR'} {...(qr ? { onDelete: () => apply(deleteQr(ws, qr.id)) } : {})}
+    onSave={(f) => apply(saveQr(ws, qr?.id ?? null, {
+      id: field(f, 'id'), nodeId: field(f, 'node'), label: localized(f, 'label'), description: localized(f, 'description'),
+      signName: optionalText(localized(f, 'sign')), status: field(f, 'status') === 'active' ? 'active' : 'inactive',
+    }))}>
+    <label>QR ID<input name="id" required maxLength={64} defaultValue={qr?.id} /></label>
+    <NodeSelect data={ws.draft.data} role="qr" {...(qr ? { value: qr.nodeId } : {})} />
+    <BilingualFields name="label" label="표시 이름" {...(qr ? { value: qr.label } : {})} />
+    <BilingualFields name="description" label="위치 설명" {...(qr ? { value: qr.description } : {})} />
+    <BilingualFields name="sign" label="현장 표지 이름" {...(qr?.signName ? { value: qr.signName } : {})} />
+    <label>QR 상태<select name="status" defaultValue={qr?.status ?? 'inactive'}><option value="inactive">비활성</option><option value="active">활성 초안</option></select></label>
+  </RecordForm>;
+}
+
+function DestinationForm({ ws, apply, destination }: RecordProps & { destination?: Destination }) {
+  return <RecordForm title={destination?.id ?? '새 목적지'} {...(destination ? { onDelete: () => apply(deleteDestination(ws, destination.id)) } : {})}
+    onSave={(f) => apply(saveDestination(ws, destination?.id ?? null, {
+      nodeId: field(f, 'node'), name: localized(f, 'name'), description: localized(f, 'description'),
+      platformNumber: field(f, 'number') ? Number(field(f, 'number')) : null,
+    }))}>
+    <NodeSelect data={ws.draft.data} role="destination" {...(destination ? { value: destination.nodeId } : {})} />
+    <BilingualFields name="name" label="목적지 이름" {...(destination ? { value: destination.name } : {})} />
+    <BilingualFields name="description" label="목적지 설명" {...(destination ? { value: destination.description } : {})} />
+    <label>현장 승강장 번호 (해당 시)<input type="number" name="number" min="1" step="1" defaultValue={destination?.platformNumber ?? ''} /></label>
+  </RecordForm>;
+}
+
+function CategoryForm({ ws, apply, category }: RecordProps & { category?: Category }) {
+  return <RecordForm title={category?.id ?? '새 카테고리'} {...(category ? { onDelete: () => apply(deleteCategory(ws, category.id)) } : {})}
+    onSave={(f) => apply(saveCategory(ws, category?.id ?? field(f, 'id'), localized(f, 'name'), Boolean(category)))}>
+    <label>카테고리 ID<input name="id" required maxLength={64} readOnly={Boolean(category)} defaultValue={category?.id} /></label>
+    <BilingualFields name="name" label="카테고리 이름" {...(category ? { value: category.name } : {})} />
+  </RecordForm>;
+}
+
+function MenuForm({ ws, apply, entry }: RecordProps & { entry?: NavigationEntry }) {
+  const data = ws.draft.data;
+  if (entry && entry.target.kind !== 'destinations') return <p>{entry.name.ko || entry.id} · 기존 {entry.target.kind} 메뉴</p>;
+  return <RecordForm title={entry?.id ?? '새 목적지 메뉴'} {...(entry ? { onDelete: () => apply(deleteNavigationEntry(ws, entry.id)) } : {})}
+    onSave={(f) => apply(saveDestinationMenu(ws, {
+      id: entry?.id ?? field(f, 'id'), categoryId: field(f, 'category'), name: localized(f, 'name'),
+      legacyMobileDestinationId: field(f, 'legacy') || null, destinationIds: f.getAll('destination').map(String),
+    }, Boolean(entry)))}>
+    <label>메뉴 ID<input name="id" required maxLength={64} readOnly={Boolean(entry)} defaultValue={entry?.id} /></label>
+    <label>카테고리<select name="category" required defaultValue={entry?.categoryId ?? ''}><option value="">카테고리 선택</option>
+      {data.categories.map(c => <option key={c.id} value={c.id}>{c.name.ko || c.id} · {c.id}</option>)}
+    </select></label>
+    <BilingualFields name="name" label="메뉴 이름" {...(entry ? { value: entry.name } : {})} />
+    <fieldset><legend>연결할 목적지</legend>
+      {data.destinations.length === 0 && <p>등록된 목적지가 없습니다.</p>}
+      {data.destinations.map(d => <label className="check" key={d.id}>
+        <input type="checkbox" name="destination" value={d.id} defaultChecked={entry?.target.kind === 'destinations' && entry.target.destinationIds.includes(d.id)} />
+        {d.name.ko || d.id} · {d.id}
+      </label>)}
+    </fieldset>
+    <label>기존 모바일 연결 ID (해당 시)<input name="legacy" maxLength={64} defaultValue={entry?.legacyMobileDestinationId ?? ''} /></label>
+  </RecordForm>;
+}
+
+export function LiveRecords({ ws, apply }: RecordProps) {
+  const data = ws.draft.data;
+  const props = { ws, apply };
+  return <div className="live-records">
+    <section aria-label="QR 관리"><h2>QR</h2><p>같은 출발 지점에 서로 다른 QR ID를 등록할 수 있습니다.</p>
+      <QrForm {...props} />{data.qrLocations.map(q => <QrForm key={q.id} qr={q} {...props} />)}
+    </section>
+    <section aria-label="목적지 관리"><h2>목적지</h2>
+      <DestinationForm {...props} />{data.destinations.map(d => <DestinationForm key={d.id} destination={d} {...props} />)}
+    </section>
+    <section aria-label="카테고리 관리"><h2>카테고리</h2>
+      <CategoryForm {...props} />{data.categories.map(c => <CategoryForm key={c.id} category={c} {...props} />)}
+    </section>
+    <section aria-label="메뉴 관리"><h2>모바일 메뉴</h2>
+      <MenuForm {...props} />{data.navigationEntries.map(e => <MenuForm key={e.id} entry={e} {...props} />)}
+    </section>
+  </div>;
+}

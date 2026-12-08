@@ -7,14 +7,19 @@ export function FloorPanel(props: {
   floors: readonly Floor[];
   currentFloorId: string | null;
   canEdit: boolean;
+  currentFloor?: Floor | null;
+  showAddForm?: boolean;
+  onCloseAdd?: () => void;
   onSelect: (id: string) => void;
   onAddFloor: (floorNumber: number, nameKo: string, nameEn: string, map: FloorMapInput) => string | null;
   onSetScale: (floorId: string, metersPerUnit: number | null, evidence: string | null) => string | null;
 }) {
   const { floors, currentFloorId, canEdit, onSelect, onAddFloor, onSetScale } = props;
   const [adding, setAdding] = useState(false);
-  const [problems, setProblems] = useState<string[]>([]);
-  const current = floors.find((f) => f.id === currentFloorId) ?? null;
+  const [problems, setProblems] = useState<readonly string[]>([]);
+  const current = props.currentFloor ?? floors.find((f) => f.id === currentFloorId) ?? null;
+  const shown = props.showAddForm ?? adding;
+  function closeAdd() { setAdding(false); props.onCloseAdd?.(); }
 
   async function submitFloor(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -22,7 +27,7 @@ export function FloorPanel(props: {
     const n = Number(fd.get('floorNumber'));
     if (!(file instanceof File) || file.size === 0) return setProblems(['평면도 SVG 파일을 고르세요.']);
     if (!/\.svg$/i.test(file.name)) return setProblems(['확장자가 .svg인 파일만 가져올 수 있습니다.']);
-    const r = await inspectSvgFile(file);
+    const r = await inspectSvgFile(file).catch(() => ({ ok: false, problems: ['평면도 파일을 읽을 수 없습니다.'] }) as const);
     if (!r.ok) return setProblems(r.problems);
     const err = onAddFloor(n, String(fd.get('nameKo') ?? ''), String(fd.get('nameEn') ?? ''), {
       bytes: new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: 'image/svg+xml' }),
@@ -34,7 +39,7 @@ export function FloorPanel(props: {
     });
     if (err) return setProblems([err]);
     setProblems([]);
-    setAdding(false);
+    closeAdd();
   }
 
   return (
@@ -51,12 +56,12 @@ export function FloorPanel(props: {
           </li>
         ))}
       </ul>
-      {canEdit && !adding && (
+      {canEdit && props.showAddForm === undefined && !adding && (
         <button type="button" className="btn-secondary" onClick={() => setAdding(true)}>
           + 평면도로 층 추가
         </button>
       )}
-      {adding && (
+      {shown && (
         <form
           className="stack"
           aria-label="층 추가"
@@ -67,15 +72,15 @@ export function FloorPanel(props: {
         >
           <label>
             층 번호
-            <input name="floorNumber" type="number" min={1} step={1} defaultValue={3} required />
+            <input name="floorNumber" type="number" min={1} step={1} defaultValue={props.showAddForm === undefined ? 3 : ''} required />
           </label>
           <label>
             이름(한국어)
-            <input name="nameKo" defaultValue="3층" />
+            <input name="nameKo" defaultValue={props.showAddForm === undefined ? "3층" : ""} />
           </label>
           <label>
             이름(영어)
-            <input name="nameEn" defaultValue="Floor 3" lang="en" />
+            <input name="nameEn" defaultValue={props.showAddForm === undefined ? "Floor 3" : ""} lang="en" />
           </label>
           <label>
             평면도 SVG
@@ -90,7 +95,7 @@ export function FloorPanel(props: {
           )}
           <div className="row">
             <button type="submit">추가</button>
-            <button type="button" className="btn-secondary" onClick={() => (setAdding(false), setProblems([]))}>
+            <button type="button" className="btn-secondary" onClick={() => (closeAdd(), setProblems([]))}>
               취소
             </button>
           </div>

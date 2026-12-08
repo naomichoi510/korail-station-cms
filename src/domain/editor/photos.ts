@@ -1,4 +1,5 @@
 import type { Arrow, Asset, DirectedEdge, LocalizedText, PhotoRef } from '../../contract';
+import { dropOrphanAssets } from './assets';
 import { nextObjectId } from '../ids';
 import { assetRevision, bumpRevision } from '../revision';
 import { fail, ok, type CommandResult, type Data, type StationWorkspace } from './state';
@@ -23,22 +24,6 @@ function commit(ws: StationWorkspace, data: Data, meta = ws.meta, files = ws.fil
 function touchGuide(edge: DirectedEdge, guidePatch: Partial<DirectedEdge['guide']>): DirectedEdge {
   const guide = { ...edge.guide, ...guidePatch, revision: bumpRevision(edge.guide.revision), verification: { ...unverified } };
   return { ...edge, guide };
-}
-
-/** 어떤 사진 참조도 가리키지 않는 래스터 Asset과 그 파일을 정리합니다. */
-function dropOrphanAssets(data: Data, files: Map<string, Blob>, candidateIds: readonly string[]): Data {
-  const used = new Set<string>();
-  for (const e of data.edges) {
-    if (e.guide.photo) used.add(e.guide.photo.assetId);
-    if (e.guide.stepMap) used.add(e.guide.stepMap.assetId);
-  }
-  for (const d of data.destinations) if (d.arrivalPhoto) used.add(d.arrivalPhoto.assetId);
-  for (const q of data.qrLocations) if (q.photo) used.add(q.photo.assetId);
-  for (const f of data.floors) if (f.mapAssetId) used.add(f.mapAssetId);
-  const drop = new Set(candidateIds.filter((id) => !used.has(id)));
-  if (!drop.size) return data;
-  for (const a of data.assets) if (drop.has(a.id)) files.delete(a.path);
-  return { ...data, assets: data.assets.filter((a) => !drop.has(a.id)) };
 }
 
 /**

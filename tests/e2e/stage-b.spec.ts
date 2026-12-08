@@ -23,7 +23,7 @@ async function clickMap(page: Page, x: number, y: number) {
 }
 
 test('새 역사 → 평면도 층 추가 → 축척 → 지점·구간 편집', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?editor=compat');
   await page.getByRole('button', { name: '+ 새 역사' }).click();
   await page.getByLabel('역 ID').fill('QAS');
   await page.getByLabel('역 이름 한국어').fill('시험역');
@@ -59,6 +59,7 @@ test('새 역사 → 평면도 층 추가 → 축척 → 지점·구간 편집',
 
   // 구간 잇기: N001 → N002 → N003 (반대 방향 포함 → 4개)
   await page.getByRole('button', { name: '구간 잇기 (E)' }).click();
+  await page.getByLabel('반대 방향도 만들기').check();
   await page.locator('[data-node-id="QAS-N001"]').click();
   await page.locator('[data-node-id="QAS-N002"]').click();
   await page.locator('[data-node-id="QAS-N003"]').click();

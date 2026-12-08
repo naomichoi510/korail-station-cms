@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CloudSyncPanel } from '../cloud/CloudSyncPanel';
 import type { EdgeKind, Point } from '../contract';
 import {
@@ -22,8 +22,8 @@ import { MapCanvas, type EditMode } from '../ui/map/MapCanvas';
 import { FloorPanel } from '../ui/panels/FloorPanel';
 import { NodeEditor } from '../ui/panels/NodeEditor';
 import { EdgeEditor, EDGE_KIND_LABELS } from '../ui/panels/EdgeEditor';
-import { useObjectUrl } from '../ui/workspace/useObjectUrl';
 import { usePersistence } from '../ui/workspace/usePersistence';
+import { LiveAdmin, saveStatusLabel } from '../ui/admin/LiveAdmin';
 import { useAssetUrls } from '../ui/workspace/useAssetUrls';
 import { PhotoPanel } from '../ui/panels/PhotoPanel';
 import { attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt } from '../domain/editor/photos';
@@ -41,8 +41,16 @@ const ROUTE_FIXTURES = loadRouteFixtures();
 type Notice = { kind: 'error' | 'info'; text: string; references?: string[] } | null;
 
 export function App() {
-  const [state, setState] = useState<WorkspacesState>(initialWorkspaces);
-  const saveStatus = usePersistence(state, setState);
+  const [state, setReactState] = useState<WorkspacesState>(initialWorkspaces);
+  const stateRef = useRef(state);
+  const setState = useCallback((update: (s: WorkspacesState) => WorkspacesState) => {
+    const next = update(stateRef.current);
+    stateRef.current = next;
+    setReactState(next);
+  }, []);
+  const [legacyEntry] = useState(() => new URLSearchParams(window.location.search).get('editor') === 'compat');
+  const [compat, setCompat] = useState(legacyEntry);
+  const { status: saveStatus, ready, dirtyCount, saveNow } = usePersistence(state, setState, legacyEntry);
   const ws = state.stations.get(state.currentId)!;
   const data = ws.draft.data;
   const isTest = data.station.id === 'TEST';
@@ -55,7 +63,7 @@ export function App() {
   const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
   const [mode, setMode] = useState<EditMode>('select');
   const [newEdgeKind, setNewEdgeKind] = useState<EdgeKind>('walkway');
-  const [withReverse, setWithReverse] = useState(true);
+  const [withReverse, setWithReverse] = useState(false);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [creatingStation, setCreatingStation] = useState(false);
@@ -66,13 +74,11 @@ export function App() {
   const floorEdges = data.edges.filter((e) => floorNodeIds.has(e.fromNodeId) && floorNodeIds.has(e.toNodeId));
   const interFloorEdges = data.edges.filter((e) => floorNodeIds.has(e.fromNodeId) !== floorNodeIds.has(e.toNodeId));
   const mapAsset = floor?.mapAssetId ? (data.assets.find((a) => a.id === floor.mapAssetId) ?? null) : null;
-  const mapBlob = mapAsset ? ws.files.get(mapAsset.path) : undefined;
-  const blobUrl = useObjectUrl(mapBlob);
-  const mapUrl = blobUrl ?? (isTest && mapAsset ? testAssetUrl(mapAsset.path) : null);
   const selectedNode = data.nodes.find((n) => n.id === selectedNodeId) ?? null;
   const selectedEdge = data.edges.find((e) => e.id === selectedEdgeId) ?? null;
   const photoAsset = selectedEdge?.guide.photo ? (data.assets.find((a) => a.id === selectedEdge.guide.photo!.assetId) ?? null) : null;
   const assetUrls = useAssetUrls(ws);
+  const mapUrl = mapAsset ? (assetUrls.get(mapAsset.id) ?? null) : null;
   const photoUrl = photoAsset ? (assetUrls.get(photoAsset.id) ?? null) : null;
   const [screen, setScreen] = useState<'edit' | 'preview'>('edit');
   const [previewCaseId, setPreviewCaseId] = useState<string | null>(null);
@@ -98,7 +104,7 @@ export function App() {
     setFloorId(step.floorId);
   }
   const [backupBusy, setBackupBusy] = useState(false);
-  const [pendingImport, setPendingImport] = useState<{ ws: StationWorkspace; info: PendingImport } | null>(null);
+  const [pendingImport, setPendingImport] = useState<{ ws: StationWorkspace; info: PendingImport; previous: StationWorkspace | undefined } | null>(null);
   const [importProblems, setImportProblems] = useState<string[] | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
 
@@ -131,11 +137,15 @@ export function App() {
     setImportProblems(null);
     setBackupMessage(null);
     try {
+      const snapshot = stateRef.current.stations;
       const bytes = new Uint8Array(await file.arrayBuffer());
       const r = await importStationZip(bytes, { parser: new DOMParser(), decode: browserDecode });
       if (!r.ok) return setImportProblems(r.problems);
       const st = r.ws.draft.data.station;
-      setPendingImport({ ws: r.ws, info: { ...r.summary, stationName: st.name.ko, overwrites: state.stations.has(st.id) } });
+      if (!legacyEntry && st.id === 'TEST') return setImportProblems(['TEST 합성 자료는 호환 편집 전용 주소에서 가져오세요.']);
+      const previous = snapshot.get(st.id);
+      if (previous !== stateRef.current.stations.get(st.id)) return setImportProblems(['파일 검사 중 기존 초안이 변경됐습니다. ZIP을 다시 선택해 주세요.']);
+      setPendingImport({ ws: r.ws, previous, info: { ...r.summary, stationName: st.name.ko, overwrites: Boolean(previous) } });
     } catch (e) {
       setImportProblems([`파일을 읽을 수 없습니다: ${(e as Error).message}`]);
     } finally {
@@ -146,11 +156,13 @@ export function App() {
   function confirmImport() {
     if (!pendingImport) return;
     const next = pendingImport.ws;
+    if (pendingImport.previous !== stateRef.current.stations.get(next.draft.data.station.id)) {
+      setPendingImport(null);
+      setImportProblems(['ZIP 확인 후 기존 초안이 변경됐습니다. 먼저 백업한 후 다시 선택해 주세요.']);
+      return;
+    }
     setState((s) => putWorkspace(s, next, true));
-    setFloorId(null);
-    setSelectedNodeId(null);
-    setSelectedEdgeId(null);
-    setPendingNodeId(null);
+    resetEditor();
     setPendingImport(null);
     setNotice(null);
     setBackupMessage(`${next.draft.data.station.id} 역사를 가져왔습니다. 이 브라우저에 저장합니다.`);
@@ -161,7 +173,7 @@ export function App() {
     if (!r.ok) return setNotice({ kind: 'error', text: `${file.name}: ${r.problems.join(' ')}` });
     const res = attachEdgePhoto(ws, edgeId, { bytes: new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: r.mimeType }), mimeType: r.mimeType, ext: r.ext, width: r.width, height: r.height, contentHash: r.contentHash, byteLength: r.byteLength });
     if (!res.ok) return setNotice({ kind: 'error', text: res.message });
-    setState((s) => putWorkspace(s, res.value.ws));
+    if (!commitWorkspace(res.value.ws)) return;
     setNotice(res.value.arrowRemoved ? { kind: 'info', text: '사진을 바꿔서 화살표를 지웠습니다. 새 사진에 다시 넣어 주세요.' } : null);
   }
 
@@ -171,6 +183,7 @@ export function App() {
   };
 
   useEffect(() => {
+    if (!compat) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select')) return;
@@ -181,7 +194,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [compat]);
 
   function apply<T extends StationWorkspace | { ws: StationWorkspace }>(r: CommandResult<T>): T | null {
     if (!r.ok) {
@@ -189,9 +202,7 @@ export function App() {
       return null;
     }
     const next = 'ws' in r.value ? r.value.ws : (r.value as StationWorkspace);
-    setState((s) => putWorkspace(s, next));
-    setNotice(null);
-    return r.value;
+    return commitWorkspace(next) ? r.value : null;
   }
 
   const changeMode = (m: EditMode) => {
@@ -219,23 +230,93 @@ export function App() {
     if (nodeId) setSelectedEdgeId(null);
   };
 
+  function resetEditor(resetScreen = true) {
+    setFloorId(null);
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setPendingNodeId(null);
+    if (resetScreen) setScreen('edit');
+  }
+
+  function commitWorkspace(next: StationWorkspace): boolean {
+    if (stateRef.current.stations.get(ws.draft.data.station.id) !== ws) {
+      setNotice({ kind: 'error', text: '편집 중 작업본이 변경되었습니다. 파일이나 입력을 다시 적용해 주세요.' });
+      return false;
+    }
+    setState((s) => s.stations.get(ws.draft.data.station.id) === ws ? putWorkspace(s, next) : s);
+    setNotice(null);
+    return true;
+  }
+
+  function selectStation(id: string) {
+    setState(s => ({ ...s, currentId: id }));
+    resetEditor(false);
+    setNotice(null);
+    setPendingImport(null);
+    setBackupMessage(null);
+    setImportProblems(null);
+  }
+
+  function newStation(id: string, ko: string, en: string) {
+    if (id === 'TEST') return 'TEST는 합성 검증 전용 ID입니다.';
+    if (state.stations.has(id)) return `${id} 역사가 이미 있습니다.`;
+    const r = createStation(id, { ko, en });
+    if (!r.ok) return r.message;
+    setState(s => putWorkspace(s, r.value, true));
+    resetEditor();
+    setNotice(null);
+    return null;
+  }
+
+  if (!ready) return <main className="panel" aria-label="작업공간"><p role={saveStatus.kind === 'error' ? 'alert' : 'status'}>{saveStatusLabel(saveStatus)}</p></main>;
+
+  const backupPanel = (
+    <BackupPanel
+      stationId={data.station.id}
+      busy={backupBusy}
+      pending={pendingImport?.info ?? null}
+      problems={importProblems}
+      message={backupMessage}
+      onExportZip={() => void exportZip()}
+      onExportJson={() => {
+        downloadBytes(exportDiagnosticJson(ws), `${data.station.id}-${ws.draft.revision}-diagnostic.json`, 'application/json');
+        setBackupMessage('진단용 JSON을 내려받았습니다. 사진·지도 파일이 없어 가져오기에는 쓸 수 없습니다.');
+      }}
+      onPickZip={(f) => void pickImportZip(f)}
+      onConfirmImport={confirmImport}
+      onCancelImport={() => setPendingImport(null)}
+    />
+  );
+  const cloudPanel = <CloudSyncPanel key={data.station.id} workspace={ws} />;
+  const noticePanel = notice && <div className={`notice notice-${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
+    {notice.text}
+    {notice.references && <span className="mono"> ({notice.references.join(', ')})</span>}
+    <button type="button" className="link" onClick={() => setNotice(null)} aria-label="알림 닫기">×</button>
+  </div>;
+
+  if (!compat) return <LiveAdmin ws={ws} stations={[...state.stations.values()]} onSelect={selectStation} onCreate={newStation}
+    onCompatibility={() => { resetEditor(); setCompat(true); }} onWorkspace={commitWorkspace} status={saveStatus}
+    dirtyCount={dirtyCount} onSave={saveNow} notice={noticePanel} onError={text => setNotice({ kind: 'error', text })}
+    exchange={<>{backupPanel}{cloudPanel}</>} floorId={floorId} onFloorChange={setFloorId} mapUrl={mapUrl} assetUrls={assetUrls} />;
+
   return (
     <div className="app">
       <header className="app-header">
         <h1>역사 길안내 CMS</h1>
+        <button type="button" onClick={() => {
+          if (isTest) {
+            const real = [...state.stations.keys()].find(id => id !== 'TEST');
+            if (real) selectStation(real);
+          }
+          setCompat(false);
+        }}>신규 관리자 화면</button>
         <label className="station-select">
           역사
           <select
             value={state.currentId}
-            onChange={(e) => {
-              setState((s) => ({ ...s, currentId: e.target.value }));
-              setFloorId(null);
-              setSelectedNodeId(null);
-              setSelectedEdgeId(null);
-              setPendingNodeId(null);
-            }}
+            onChange={(e) => selectStation(e.target.value)}
           >
-            {[...state.stations.values()].map((w) => (
+            {[...state.stations.values()].filter(w => legacyEntry || w.draft.data.station.id !== 'TEST').map((w) => (
               <option key={w.draft.data.station.id} value={w.draft.data.station.id}>
                 {w.draft.data.station.id} · {w.draft.data.station.name.ko}
               </option>
@@ -268,11 +349,8 @@ export function App() {
               e.preventDefault();
               const fd = new FormData(e.currentTarget);
               const id = String(fd.get('id') ?? '');
-              if (state.stations.has(id)) return setNotice({ kind: 'error', text: `${id} 역사가 이미 있습니다.` });
-              const r = createStation(id, { ko: String(fd.get('ko') ?? ''), en: String(fd.get('en') ?? '') });
-              if (!r.ok) return setNotice({ kind: 'error', text: r.message });
-              setState((s) => putWorkspace(s, r.value, true));
-              setFloorId(null);
+              const error = newStation(id, String(fd.get('ko') ?? ''), String(fd.get('en') ?? ''));
+              if (error) return setNotice({ kind: 'error', text: error });
               setCreatingStation(false);
               setNotice(null);
             }}
@@ -292,16 +370,14 @@ export function App() {
         )}
         <span className="badge badge-warn">{isTest ? 'TEST 합성 데이터 · 개발 전용 · 미검증' : '초안 · 미검증 · 개발용'}</span>
         <span className={saveStatus.kind === 'error' ? 'save-state save-error' : 'save-state muted'} role="status">
-          {saveStatus.kind === 'loading' && '불러오는 중…'}
-          {saveStatus.kind === 'saving' && '저장 중…'}
-          {saveStatus.kind === 'saved' && (saveStatus.at ? `이 브라우저에 저장됨 ${saveStatus.at.toLocaleTimeString('ko-KR')}` : '이 브라우저에 저장됨')}
-          {saveStatus.kind === 'error' && saveStatus.message}
+          {saveStatusLabel(saveStatus)}
         </span>
+        <button type="button" disabled={!dirtyCount} onClick={saveNow}>브라우저에 저장</button>
         <span className="badge">계약 {ws.draft.schemaVersion} · 초안 {ws.draft.revision}</span>
       </header>
 
       <nav className="panel panel-left" aria-label="층과 구간">
-        <CloudSyncPanel key={data.station.id} workspace={ws} />
+        {cloudPanel}
         {previewing ? (
           isTest ? (
             <PreviewCaseList data={data} cases={ROUTE_FIXTURES.cases} selectedId={previewCaseId} onSelect={selectPreviewCase} />
@@ -323,37 +399,22 @@ export function App() {
             setFloorId(id);
             setSelectedNodeId(null);
             setSelectedEdgeId(null);
-            setPendingNodeId(null);
+            if (mode !== 'connect') setPendingNodeId(null);
           }}
           onAddFloor={(n, ko, en, map) => {
             const r = addFloorWithMap(ws, n, { ko, en }, map);
             if (!r.ok) return r.message;
-            setState((s) => putWorkspace(s, r.value));
+            if (!commitWorkspace(r.value)) return '작업공간이 바뀌었습니다. 다시 선택해 주세요.';
             setFloorId(r.value.draft.data.floors.find((f) => f.order === n)?.id ?? null);
             return null;
           }}
           onSetScale={(id, mpu, ev) => {
             const r = setFloorScale(ws, id, mpu, ev);
             if (!r.ok) return r.message;
-            setState((s) => putWorkspace(s, r.value));
-            return null;
+            return commitWorkspace(r.value) ? null : '작업공간이 바뀌었습니다. 다시 선택해 주세요.';
           }}
         />
-        <BackupPanel
-          stationId={data.station.id}
-          busy={backupBusy}
-          pending={pendingImport?.info ?? null}
-          problems={importProblems}
-          message={backupMessage}
-          onExportZip={() => void exportZip()}
-          onExportJson={() => {
-            downloadBytes(exportDiagnosticJson(ws), `${data.station.id}-${ws.draft.revision}-diagnostic.json`, 'application/json');
-            setBackupMessage('진단용 JSON을 내려받았습니다. 사진·지도 파일이 없어 가져오기에는 쓸 수 없습니다.');
-          }}
-          onPickZip={(f) => void pickImportZip(f)}
-          onConfirmImport={confirmImport}
-          onCancelImport={() => setPendingImport(null)}
-        />
+        {backupPanel}
         <section>
           <h2>구간 {floorEdges.length + interFloorEdges.length}개</h2>
           <ul className="edge-list">

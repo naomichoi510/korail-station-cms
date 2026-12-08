@@ -2,6 +2,7 @@ import type { Asset, Floor, LocalizedText, Reviewable } from '../../contract';
 import { isInsideViewBox } from '../coords/viewport';
 import { nextObjectId } from '../ids';
 import { assetRevision, bumpRevision } from '../revision';
+import { dropOrphanAssets } from './assets';
 import type { FloorMapInput } from './commands';
 import { fail, ok, type CommandResult, type Data, type StationWorkspace } from './state';
 
@@ -21,20 +22,6 @@ function commit(ws: StationWorkspace, data: Data, meta = ws.meta, files = ws.fil
   return { draft: { ...ws.draft, revision: bumpRevision(ws.draft.revision), data }, files, meta };
 }
 
-/** 다른 곳에서 쓰지 않는 Asset과 파일을 지웁니다. */
-function dropUnusedAsset(data: Data, files: Map<string, Blob>, assetId: string | null): Data {
-  if (!assetId) return data;
-  const used =
-    data.floors.some((f) => f.mapAssetId === assetId) ||
-    data.edges.some((e) => e.guide.photo?.assetId === assetId || e.guide.stepMap?.assetId === assetId) ||
-    data.destinations.some((d) => d.arrivalPhoto?.assetId === assetId) ||
-    data.qrLocations.some((q) => q.photo?.assetId === assetId);
-  if (used) return data;
-  const a = data.assets.find((x) => x.id === assetId);
-  if (a) files.delete(a.path);
-  return { ...data, assets: data.assets.filter((x) => x.id !== assetId) };
-}
-
 /** 층 이름(한·영)을 바꿉니다. 한국어 이름은 비울 수 없습니다. */
 export function renameFloor(ws: StationWorkspace, floorId: string, name: LocalizedText): CommandResult {
   const data = ws.draft.data;
@@ -51,7 +38,7 @@ export function renameFloor(ws: StationWorkspace, floorId: string, name: Localiz
  * 층 지도 SVG를 새 파일로 바꿉니다.
  * - 이 층의 지점·경로선 좌표는 바꾸지 않으므로, 새 viewBox 밖으로 나가는 좌표가 있으면 막고 그 ID를 알려 줍니다.
  * - 새 floorMap Asset을 발급하고(사용 승인 pending, 개발용, 미검증), 쓰지 않게 된 이전 Asset과 파일은 지웁니다.
- * - 층 검증을 무효화합니다. 축척 값은 유지하지만 새 지도 기준으로 다시 확인해야 합니다.
+ * - 축척과 지도 환산 거리를 비우고 영향받는 레코드의 검증을 무효화합니다.
  * - 같은 파일(해시 동일)이면 아무것도 바꾸지 않습니다.
  */
 export function replaceFloorMap(ws: StationWorkspace, floorId: string, map: FloorMapInput): CommandResult {
@@ -84,11 +71,21 @@ export function replaceFloorMap(ws: StationWorkspace, floorId: string, map: Floo
     developmentOnly: true,
     verification: { ...unverified },
   } as Asset;
-  const nextFloor: Floor = invalidate({ ...floor, mapAssetId: r.id, viewBox: { ...map.viewBox } });
+  const nextFloor: Floor = invalidate({ ...floor, mapAssetId: r.id, viewBox: { ...map.viewBox }, metersPerUnit: null, scaleEvidenceRef: null });
   const files = new Map(ws.files);
   files.set(path, map.bytes);
-  let next: Data = { ...data, floors: data.floors.map((f) => (f.id === floorId ? nextFloor : f)), assets: [...data.assets, asset] };
-  next = dropUnusedAsset(next, files, floor.mapAssetId);
+  const changedNode = (id: string) => nodeIds.has(id);
+  const next = dropOrphanAssets({
+    ...data,
+    floors: data.floors.map(f => f.id === floorId ? nextFloor : f),
+    nodes: data.nodes.map(n => changedNode(n.id) ? invalidate(n) : n),
+    edges: data.edges.map(e => changedNode(e.fromNodeId) || changedNode(e.toNodeId) ? invalidate({
+      ...e, distanceMeters: e.distanceMeters?.source === 'scaledMap' ? null : e.distanceMeters,
+    }) : e),
+    qrLocations: data.qrLocations.map(q => changedNode(q.nodeId) ? invalidate(q) : q),
+    destinations: data.destinations.map(d => changedNode(d.nodeId) ? invalidate(d) : d),
+    assets: [...data.assets, asset],
+  }, files, floor.mapAssetId ? [floor.mapAssetId] : []);
   return ok(commit(ws, next, meta, files));
 }
 
@@ -103,6 +100,6 @@ export function deleteFloor(ws: StationWorkspace, floorId: string): CommandResul
   const refs = data.nodes.filter((n) => n.floorId === floorId).map((n) => n.id);
   if (refs.length) return fail('이 층에 지점이 남아 있어 삭제할 수 없습니다. 먼저 지점을 지우세요.', refs);
   const files = new Map(ws.files);
-  const next = dropUnusedAsset({ ...data, floors: data.floors.filter((f) => f.id !== floorId) }, files, floor.mapAssetId);
+  const next = dropOrphanAssets({ ...data, floors: data.floors.filter((f) => f.id !== floorId) }, files, floor.mapAssetId ? [floor.mapAssetId] : []);
   return ok(commit(ws, next, ws.meta, files));
 }
