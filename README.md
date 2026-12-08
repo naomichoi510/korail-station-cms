@@ -46,6 +46,8 @@ CMS_DEVELOPMENT_GUIDE의 A~F 순서를 따릅니다. 진행 기록은 `docs/work
 
 ## 클라우드 저장 개발 연결
 
+실제 역사 저장·검증·게시의 Production 설정과 기존 TEST 검증 환경 분리는 [CMS 2차 운영 준비 기록](docs/work-log/cms-release-readiness-2026-12-09.md)을 참고하세요.
+
 `feat/cloud-sync`는 기존 IndexedDB 자동 저장과 ZIP 백업을 유지하면서 명시적인 클라우드 저장 패널을 추가합니다. `VITE_STATION_API_ORIGIN`은 공개 API origin만 지정하며 Secret은 넣지 않습니다. 미설정이면 비활성입니다. 저장/게시 검토/운영 게시를 구분하고 실제 자료 사용 승인 전에는 전송하지 않습니다. 로컬 모의 R2와 모바일 연결 방법·검사·실제 배포 전 미완료 사항은 [작업 기록](docs/work-log/cloud-sync-2026-12-03.md)을 따릅니다. 실제 Cloudflare 연결/배포·운영 승인은 하지 않았습니다.
 
 ## HTTPS 클라우드 staging 준비
