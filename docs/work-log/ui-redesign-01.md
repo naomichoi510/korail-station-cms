@@ -57,3 +57,28 @@ v1.1에 없는 값(시설 운영 시간·휴무·상태·사진·웹 노출, 교
 | `npx playwright test` | 8개 통과 |
 | `npm run build` | 통과 |
 | `npm run verify:contract` | 통과 (계약 패키지 변경 없음) |
+
+## 6단계: 길안내 편집 (Figma 558:7153 · 558:7385 · 558:7269 · 558:7827)
+
+### 만든 것 (src/ui/admin)
+- `screens/RouteEditScreen.tsx`: 왼쪽 탐색 패널(층 · 지점/구간 탭 · 전체/미완료/완료 · 목록), 가운데 지도 + 도구(선택 · 지점 추가 · 길 잇기, 유형 메뉴), 오른쪽 인스펙터(지점 / 구간 기본·안내 탭).
+- `components/RouteMap.tsx`: 지도 위 지점·구간 그리기(Figma `Node` 4모양, `Edge` 단방향·양방향). 확대·이동·좌표는 기존 `domain/coords/viewport` 함수, 좌표 저장 규칙은 `quantizePoint` 그대로. 기존 앱의 `src/ui/map/MapCanvas.tsx`는 손대지 않고 새 화면용으로 따로 둠.
+- `components/FloorRows.tsx`: 층 목록 + 층 메뉴(지도 편집기와 같은 모양).
+- `data/routeView.ts`: 명세 지점 유형 4종 ↔ 기존 roles 대응, 완료/미완료 표시 기준.
+- 바꾸는 일은 모두 기존 명령: `addNode`, `updateNode`, `moveNode`, `deleteNode`, `addEdge`(길 잇기), `updateEdge`, `updateEdgeGuideText`, `setEdgeMidpoints`, `deleteEdge`, `attachEdgePhoto`/`detachEdgePhoto`(+ `inspectRasterFile`). 경로 계산 없음.
+- 미리보기: 앱과 같은 시작 작업본(`initialWorkspaces()` = 계약 패키지 TEST 합성 역)을 씀. 실제 역 지점은 만들지 않음.
+
+### 결정·차이 (보고서 3번에도 적음)
+- 지점 유형: 경유점=junction, 이동수단=connector, 목적지=destination, QR=qr. 유형을 바꾸면 4종 역할만 바꾸고 landmark는 그대로 둠.
+- 길 잇기로 만든 구간은 양방향·보행로로 시작(구간 탭에서 바꿈). 이동수단의 `연결`은 다른 층 이동수단 지점과 양방향 구간을 만들고, 종류는 지점 이름(엘리베이터/에스컬레이터/계단/경사로)으로 고름.
+- 지점 전체 삭제 = 연결된 구간을 `deleteEdge`로 지운 뒤 `deleteNode`. 구간 전체 삭제 = 반대 방향까지 지움.
+- 완료 기준(미정 사항): 지점 = 한국어 이름 + 나가는 구간 모두 사진, 구간 = 사진 + 안내 문구 한·영. 기존 `guideMissing`은 제목·촬영 요구까지 보므로 더 엄격함.
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+| --- | --- |
+| `npm run typecheck` · `npm run lint` | 통과 |
+| `npx vitest run` | 101개 통과 |
+| `npx playwright test` | 8개 통과 |
+| `npm run build` | 통과 |
+| `npm run verify:contract` | 통과 (계약 패키지 변경 없음) |

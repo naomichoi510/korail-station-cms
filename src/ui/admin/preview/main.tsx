@@ -19,6 +19,11 @@ import { FloorListScreen, type FloorCardView } from '../screens/FloorListScreen'
 import { MapEditScreen, type FloorMenuAction } from '../screens/MapEditScreen';
 import { FloorModal } from '../components/FloorModal';
 import { ConfirmDeleteModal } from '../components/ConfirmDelete';
+import { RouteEditScreen } from '../screens/RouteEditScreen';
+import { initialWorkspaces } from '../../workspace/workspaces';
+import { useAssetUrls } from '../../workspace/useAssetUrls';
+import { testAssetUrl } from '../../../data/testStation';
+import type { StationWorkspace } from '../../../domain/editor/state';
 import djn3f from '../../../data/stations/djn-3f.svg?raw';
 import testFloor from '../../../../contract/v1.1/assets/TEST-A001.svg?raw';
 
@@ -266,6 +271,16 @@ function Preview() {
   const [floorModal, setFloorModal] = useState(false);
   const [floorDelete, setFloorDelete] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // 길안내 편집: 앱과 같은 시작 작업본(TEST 합성 역, 계약 패키지 mockStation)을 쓰고, 바꿀 때는 기존 도메인 명령만 부름
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [routeWs, setRouteWs] = useState<StationWorkspace>(() => initialWorkspaces().stations.values().next().value!);
+  const [routeFloor, setRouteFloor] = useState(() => routeWs.draft.data.floors[0]!.id);
+  const routePhotos = useAssetUrls(routeWs);
+  const routeMapUrl = (() => {
+    const f = routeWs.draft.data.floors.find((x) => x.id === routeFloor);
+    const a = f?.mapAssetId ? routeWs.draft.data.assets.find((x) => x.id === f.mapAssetId) : undefined;
+    return a ? testAssetUrl(a.path) : null;
+  })();
   const urlOf = (f: PreviewFloor) => {
     let u = floorUrls.get(f.id);
     if (!u) floorUrls.set(f.id, (u = svgUrl(f.svgText)));
@@ -367,6 +382,7 @@ function Preview() {
           setMenu(m);
           setNotice(null);
           setMapView(null);
+          setRouteOpen(false);
         }
       }}
       exits={exits.map((e) => ({
@@ -449,9 +465,24 @@ function Preview() {
       unsavedCount={changed.size}
       onSave={() => (setChanged(new Set()), setSavedAt(new Date()))}
       onBackup={() => undefined}
-      fullBleed={menu === 'home' && mapView !== null && mapView !== 'list'}
+      fullBleed={menu === 'home' && (routeOpen || (mapView !== null && mapView !== 'list'))}
     >
-      {menu === 'home' && mapView !== null && mapView !== 'list' ? (
+      {menu === 'home' && routeOpen ? (
+        <RouteEditScreen
+          ws={routeWs}
+          onWorkspace={(next) => {
+            setRouteWs(next);
+            markChanged(`route:${next.draft.revision}`);
+          }}
+          floorId={routeFloor}
+          onFloorChange={setRouteFloor}
+          mapUrl={routeMapUrl}
+          photoUrls={routePhotos}
+          onAddFloor={() => say('층 추가는 지도 편집기의 층 추가 창과 같아요. 미리보기에서는 지도 편집기에서 확인해 주세요.')}
+          onFloorMenu={() => say('층 메뉴(수정·지도 교체·평면도 교체·삭제)는 지도 편집기와 같아요. 미리보기에서는 지도 편집기에서 확인해 주세요.')}
+          onNotice={say}
+        />
+      ) : menu === 'home' && mapView !== null && mapView !== 'list' ? (
         EDITOR_HTML ? (
           <MapEditScreen
             editorSrcDoc={EDITOR_HTML.replace('<html lang="ko">', '<html lang="ko" data-embed="1">')}
@@ -496,7 +527,7 @@ function Preview() {
             markChanged(`station:${id}`);
             return null;
           }}
-          onShortcut={(to) => (to === 'map' ? setMapView('list') : setNotice(to === 'route' ? '길안내 편집은 마지막 단계에서 연결해요.' : '경로 미리보기는 경로 엔진이 완성된 뒤 연결해요.'))}
+          onShortcut={(to) => (to === 'map' ? setMapView('list') : to === 'route' ? setRouteOpen(true) : setNotice('경로 미리보기는 경로 엔진이 완성된 뒤 연결해요.'))}
           operatingInfo={opInfo}
           onOperatingInfoChange={(values) => {
             const next = opInfo.map((o, i) => ({
