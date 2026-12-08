@@ -9,13 +9,16 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "verify:contract": "python3 -I contract/v1.1/validation/verify-package.py --tsc node_modules/typescript/bin/tsc",
+    "verify:contract": "python3 -I contract/v1.1/validation/verify-package.py --tsc node_modules/typescript/bin/tsc && node scripts/verify-mobile-vendor.mjs",
     "test:e2e": "playwright test",
+    "test:e2e:release": "playwright test --config playwright.release.config.ts",
     "build:preview": "vite build --base ./ --outDir dist-preview --emptyOutDir && node scripts/inline-single-html.mjs dist-preview dist-preview/cms-preview.html"
   },
   "license": "UNLICENSED",
   "dependencies": {
+    "@xmldom/xmldom": "0.9.12",
     "fflate": "^0.8.3",
+    "jose": "6.2.19",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

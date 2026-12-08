@@ -3,6 +3,7 @@ import type { StationWorkspace } from '../domain/editor/state';
 import { browserDecode } from '../exchange/rasterFile';
 import { importStationZip } from '../exchange/stationZip';
 import { downloadBytes } from '../ui/workspace/download';
+import { ReleaseConsole } from './ReleaseConsole';
 import { createStationCloudClient, type SavedRevision } from './client';
 
 const messages = {
@@ -33,7 +34,8 @@ function errorStatus(error: unknown): CloudStatus {
 }
 
 export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
-  const origin = import.meta.env.VITE_STATION_API_ORIGIN as string | undefined;
+  const release = import.meta.env.VITE_STATION_RELEASE_ENABLED === 'true';
+  const origin = release ? window.location.origin : import.meta.env.VITE_STATION_API_ORIGIN as string | undefined;
   const [status, setStatus] = useState<CloudStatus>(origin ? 'loading' : 'disabled');
   const [saved, setSaved] = useState<SavedRevision | null>(null);
   const [savedWorkspace, setSavedWorkspace] = useState<StationWorkspace | null>(null);
@@ -116,7 +118,7 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
   }
 
   const busy = ['loading', 'saving', 'requesting', 'downloading'].includes(status);
-  return <section className="stack" aria-label="클라우드 저장" data-testid="cloud-sync-panel">
+  return <><section className="stack" aria-label="클라우드 저장" data-testid="cloud-sync-panel">
     <h2>클라우드 저장</h2>
     <p className="muted small">브라우저 자동 저장·ZIP 백업·클라우드 저장·운영 공개 승인은 각각 별개입니다.</p>
     <p role="status">{messages[status]}</p>
@@ -135,5 +137,7 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
     <button type="button" onClick={() => void save()} disabled={!origin || busy || !savable}>클라우드에 저장</button>
     <button type="button" onClick={() => void publication()} disabled={!origin || !saved || busy || savedWorkspace !== workspace || !savable}>게시 검토 요청</button>
     <p className="small">운영 게시에는 게시 담당자와 서버 검증·운영 승인이 필요합니다.</p>
-  </section>;
+  </section>
+  {release && origin && station !== 'TEST' && <ReleaseConsole station={station} origin={origin} />}
+  </>;
 }

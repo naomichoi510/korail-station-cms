@@ -1,0 +1,311 @@
+import { readFileSync } from 'node:fs';
+import { zipSync, unzipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import type { DraftEnvelope, Reviewable } from '../../src/contract';
+import { recordReview } from '../../src/domain/editor/reviews';
+import { emptyMeta } from '../../src/domain/editor/state';
+import { createReleaseHandler, releaseRoot } from '../../server/cloud/release';
+import type { ReleaseEnv } from '../../server/cloud/config';
+import { authenticate } from '../../vendor/mobile-station/server/cloud/auth.ts';
+import type { StationBucket } from '../../vendor/mobile-station/server/cloud/storage.ts';
+import { jsonBytes, sha256 } from '../../vendor/mobile-station/src/cloud/protocol.ts';
+import { findRoute, validatePublishedDataset, type PackageFile } from '../../vendor/mobile-station/packages/station-core/src/index.ts';
+
+const clock = '2026-12-09T01:00:00.000Z';
+const host = 'http://cms.local';
+const visitorOrigin = 'http://mobile.local';
+const admin = '/api/admin/stations/LAB/';
+const visitor = '/api/stations/LAB/';
+const sample = unzipSync(readFileSync('contract/v1.1/mock-station.zip'));
+
+// LAB은 운영과 무관한 합성 실험용입니다. 제공 자료와 승인 상태는 테스트 어댑터에서만 구성합니다.
+function fixture(edit?: (draft: DraftEnvelope, files: Record<string, Uint8Array>) => void) {
+  const draft = JSON.parse(Buffer.from(sample['station.json']!).toString('utf8').replaceAll('TEST', 'LAB')) as DraftEnvelope;
+  const d = draft.data;
+  const guides = d.edges.map(edge => edge.guide);
+  for (const row of [d.station, ...d.floors, ...d.nodes, ...d.edges, ...guides, ...d.destinations, ...d.qrLocations, ...d.assets] as Reviewable[]) {
+    row.developmentOnly = false;
+    row.verification = { status: 'verified', evidence: { reference: 'LAB-field-check', verifiedAt: '2026-12-09T00:00:00Z', revision: row.revision } };
+  }
+  for (const floor of d.floors) if (floor.scaleEvidenceRef) floor.scaleEvidenceRef = 'LAB-scale-reference';
+  for (const q of d.qrLocations) {
+    const node = d.nodes.find(n => n.id === q.nodeId)!;
+    if (!node.roles.includes('qr')) node.roles.push('qr');
+  }
+  for (const destination of d.destinations) {
+    const node = d.nodes.find(n => n.id === destination.nodeId)!;
+    if (!node.roles.includes('destination')) node.roles.push('destination');
+  }
+  for (const edge of d.edges) {
+    if (edge.distanceMeters) edge.distanceMeters = { ...edge.distanceMeters, source: 'survey', evidenceRef: 'LAB-survey' };
+    if (edge.estimatedSeconds?.evidenceRef) edge.estimatedSeconds.evidenceRef = 'LAB-time';
+  }
+  for (const asset of d.assets) {
+    asset.source = 'provided';
+    asset.usageApproval = { status: 'approved', evidenceRef: `LAB-rights-${asset.id}` };
+  }
+  const files = Object.fromEntries(Object.entries(sample).filter(([name]) => name !== 'station.json')
+    .map(([name, bytes]) => [name.replaceAll('TEST', 'LAB'), bytes]));
+  edit?.(draft, files);
+  const zip = zipSync({ 'station.json': jsonBytes(draft), ...files });
+  return { draft, zip, files };
+}
+
+class Bucket implements StationBucket {
+  readonly entries = new Map<string, { etag: string; bytes: Uint8Array }>();
+  failure = '';
+  writes = 0;
+
+  async get(key: string) {
+    const item = this.entries.get(key);
+    return item ? { etag: item.etag, arrayBuffer: async () => Uint8Array.from(item.bytes).buffer } : null;
+  }
+
+  async put(key: string, bytes: Uint8Array, { onlyIf }: { onlyIf: { etagMatches?: string; etagDoesNotMatch?: string } }) {
+    if (this.failure && key.endsWith(this.failure)) throw Error('synthetic-storage-error');
+    const existing = this.entries.get(key);
+    if (onlyIf.etagDoesNotMatch === '*' && existing) return null;
+    if (onlyIf.etagMatches !== undefined && existing?.etag !== onlyIf.etagMatches) return null;
+    const etag = `mock-${++this.writes}`;
+    this.entries.set(key, { etag, bytes: Uint8Array.from(bytes) });
+    return { etag };
+  }
+}
+
+function setup() {
+  const bucket = new Bucket();
+  const env: ReleaseEnv = {
+    STATION_CLOUD_ENABLED: 'true', STATION_CLOUD_ENV: 'real-station-release', STATION_RELEASE_HOSTNAME: 'cms.local',
+    STATION_RELEASE_STATION_ID: 'LAB', STATION_RELEASE_DATA: bucket, STATION_PUBLIC_MOBILE_ORIGIN: visitorOrigin,
+    STATION_CONTROL_MAX_MINUTES: '90', STATION_PUBLISH_ENABLED: 'true',
+  };
+  let now = new Date(clock);
+  const handler = createReleaseHandler({ localHarness: true, now: () => now, authenticate: async request => {
+    const role = request.headers.get('X-Synthetic-Role');
+    if (role === 'none') return null;
+    return { subject: 'LAB-private-actor', canWrite: role !== 'reader', canPublish: role === 'publisher' };
+  } });
+  function call(path: string, method = 'GET', body?: Uint8Array | object, expected?: string | null,
+    options: { role?: string; origin?: string; configuration?: ReleaseEnv; hostname?: string } = {}) {
+    const headers = new Headers({ 'X-Synthetic-Role': options.role ?? 'publisher', 'Origin': options.origin ?? host, 'X-Station-Intent': 'cloud-save' });
+    if (method !== 'GET') headers.set('Content-Type', body instanceof Uint8Array ? 'application/zip' : 'application/json');
+    if (expected === null) headers.set('If-None-Match', '*');
+    if (expected) headers.set('If-Match', `"${expected}"`);
+    const request = new Request((options.hostname ?? host) + path, { method, headers,
+      ...(body ? { body: body instanceof Uint8Array ? Uint8Array.from(body) : JSON.stringify(body) } : {}) });
+    return handler({ request, env: options.configuration ?? env });
+  }
+  return { call, bucket, env, setNow: (value: string) => { now = new Date(value); } };
+}
+
+type Harness = ReturnType<typeof setup>;
+async function save(h: Harness, zip = fixture().zip, expected: string | null = null) {
+  const result = await h.call(admin + 'draft', 'PUT', zip, expected);
+  const value = await result.json() as { pointer?: { revision: string }; errorCode?: string };
+  expect(result.status, JSON.stringify(value)).toBe(201);
+  return value.pointer!.revision;
+}
+const act = (rev: string, name: string) => admin + `revisions/${rev}/${name}`;
+const publicPath = (rev: string, name: string) => visitor + `revisions/${rev}/${name}`;
+const approvedMedia = { authorityRef: 'LAB-private-holder', approvalRef: 'LAB-private-approval',
+  validFrom: '2026-12-09T00:00:00.000Z', validUntil: '2026-12-09T05:00:00.000Z', browserDecoded: true, publicContentReviewed: true };
+const fieldCheck = (draft: DraftEnvelope) => ({
+  observedAt: '2026-12-09T00:50:00.000Z', validUntil: '2026-12-09T02:00:00.000Z',
+  evidenceRef: 'LAB-private-passage-review',
+  edges: draft.data.edges.map((e, i) => ({ id: e.id, status: i ? 'open' : 'closed' })),
+});
+const approval = (revision: string, expected: string | null) =>
+  ({ revision, expectedPublishedRevision: expected, confirmOperationalApproval: true, approvalRef: 'LAB-private-publish' });
+
+async function confirm(h: Harness, revision: string, draft: DraftEnvelope) {
+  expect((await h.call(act(revision, 'media-review'), 'PUT', approvedMedia, null)).status).toBe(200);
+  expect((await h.call(act(revision, 'control-review'), 'PUT', fieldCheck(draft), null)).status).toBe(200);
+  const checked = await h.call(act(revision, 'validate'), 'POST', {});
+  const json = await checked.json();
+  expect(json, JSON.stringify(json)).toMatchObject({ publicationReady: true, mediaReady: true, controlReady: true });
+}
+
+describe('CMS 실역사 저장 및 게시 계약', () => {
+  it('지정 환경, 호스트, 실제 역사 설정만 허용하며 이전 TEST 공간을 변경하지 않습니다', async () => {
+    const h = setup();
+    for (const env of [{ ...h.env, STATION_CLOUD_ENV: 'staging-preview' }, { ...h.env, STATION_RELEASE_STATION_ID: 'TEST' }, { ...h.env, STATION_CONTROL_MAX_MINUTES: '' }, { ...h.env, STATION_CLOUD_ENABLED: 'false' }]) {
+      expect((await h.call(admin + 'draft', 'PUT', fixture().zip, null, { configuration: env })).status).toBe(503);
+    }
+    expect((await h.call(admin + 'current', 'GET', undefined, undefined, { hostname: 'https://alternate.example' })).status).toBe(503);
+    expect((await h.call('/api/admin/stations/TEST/draft', 'PUT', fixture().zip, null)).status).toBe(404);
+    expect((await h.call(admin + 'draft', 'PUT', fixture(d => { d.data.assets[0]!.source = 'synthetic'; }).zip, null)).status).toBe(422);
+    expect(h.bucket.writes).toBe(0);
+  });
+
+  it('Access와 쓰기·게시 권한을 분리하고 origin을 확인합니다', async () => {
+    const h = setup();
+    const zip = fixture().zip;
+    for (const [role, origin, status] of [['none', host, 401], ['reader', host, 403], ['publisher', visitorOrigin, 403]] as const) {
+      expect((await h.call(admin + 'draft', 'PUT', zip, null, { role, origin })).status).toBe(status);
+    }
+    const rev = await save(h);
+    expect((await h.call(act(rev, 'media-review'), 'PUT', approvedMedia, null, { role: 'editor' })).status).toBe(403);
+    expect((await h.call(act(rev, 'publish'), 'POST', approval(rev, null), undefined, { role: 'editor' })).status).toBe(403);
+    expect((await h.call(admin + 'current', 'GET', undefined, undefined, { role: 'none' })).status).toBe(401);
+  });
+
+  it('불변 원본 ZIP 복원·미게시 비공개·동시 저장 CAS를 검증합니다', async () => {
+    const h = setup();
+    const original = fixture();
+    const first = await save(h, original.zip);
+    const archived = await h.call(act(first, 'package'));
+    expect(new Uint8Array(await archived.arrayBuffer())).toEqual(original.zip);
+    for (const path of [visitor + 'current', publicPath(first, 'manifest'), publicPath(first, 'station'), publicPath(first, 'assets/LAB-A101'), publicPath(first, 'package')]) {
+      expect((await h.call(path, 'GET', undefined, undefined, { role: 'none' })).status).toBe(404);
+    }
+    const a = fixture(d => { d.revision = 'LAB-concurrent-one'; });
+    const b = fixture(d => { d.revision = 'LAB-concurrent-two'; });
+    const results = await Promise.all([h.call(admin + 'draft', 'PUT', a.zip, first), h.call(admin + 'draft', 'PUT', b.zip, first)]);
+    expect(results.map(response => response.status).sort()).toEqual([201, 409]);
+    expect([...h.bucket.entries.keys()].every(k => k.startsWith(releaseRoot('LAB')))).toBe(true);
+  });
+
+  it.each(['rights', 'bad-hash', 'missing-photo', 'malformed'] as const)('실패한 초안 저장에서 기존 포인터를 보존합니다 · %s', async scenario => {
+    const h = setup();
+    const first = await save(h);
+    const corrupted = scenario === 'malformed' ? Uint8Array.of(0, 1) : fixture((d, files) => {
+      const asset = d.data.assets[0]!;
+      if (scenario === 'rights') asset.usageApproval = { status: 'pending', evidenceRef: null };
+      if (scenario === 'bad-hash') asset.contentHash = '0'.repeat(64);
+      if (scenario === 'missing-photo') delete files[d.data.assets.find(a => a.kind === 'guidePhoto')!.path];
+    }).zip;
+    expect((await h.call(admin + 'draft', 'PUT', corrupted, first)).status).toBe(422);
+    expect(await h.call(admin + 'current').then(r => r.json())).toMatchObject({ revision: first });
+  });
+
+  it('준비 미완료, CF 게시 스위치 및 비공개 근거 코드가 있는 공개 후보를 차단합니다', async () => {
+    const h = setup();
+    const wrong = fixture(d => { d.data.nodes[0]!.verification = { status: 'unverified', evidence: null }; });
+    const rev = await save(h, wrong.zip);
+    const validation = await h.call(act(rev, 'validate'), 'POST', {});
+    expect(await validation.json()).toMatchObject({ publicationReady: false });
+    expect((await h.call(act(rev, 'publish'), 'POST', approval(rev, null))).status).toBe(409);
+    expect((await h.call(act(rev, 'publish'), 'POST', approval(rev, null), undefined, { configuration: { ...h.env, STATION_PUBLISH_ENABLED: 'false' } })).status).toBe(403);
+    const h2 = setup();
+    const privateData = fixture(d => { d.data.floors[0]!.scaleEvidenceRef = 'private link to an original drawing'; });
+    const second = await save(h2, privateData.zip);
+    expect((await h2.call(act(second, 'media-review'), 'PUT', approvedMedia, null)).status).toBe(422);
+  });
+
+  it('누락·중복·기한 초과 통행 확인과 확인되지 않은 미디어를 거부합니다', async () => {
+    const h = setup();
+    const { draft, zip } = fixture();
+    const rev = await save(h, zip);
+    const proof = fieldCheck(draft);
+    for (const bad of [{ ...proof, edges: [] }, { ...proof, edges: proof.edges.map(() => proof.edges[0]) },
+      { ...proof, validUntil: '2026-12-09T04:00:00.000Z' }, { ...proof, observedAt: '2026-12-09T01:01:00.000Z' }]) {
+      expect((await h.call(act(rev, 'control-review'), 'PUT', bad, null)).status).toBe(422);
+    }
+    expect((await h.call(act(rev, 'media-review'), 'PUT', { ...approvedMedia, browserDecoded: false }, null)).status).toBe(422);
+    expect((await h.call(act(rev, 'publish'), 'POST', approval(rev, null))).status).toBe(409);
+  });
+
+  it('실제 loader 호환 문서, 무인증 공개, 승인 정보 격리와 오래된 통행 확인의 안내 차단을 확인합니다', async () => {
+    const h = setup();
+    const { draft, zip } = fixture();
+    const rev = await save(h, zip);
+    await confirm(h, rev, draft);
+    expect((await h.call(act(rev, 'publish'), 'POST', approval(rev, null))).status).toBe(201);
+    const current = await h.call(visitor + 'current', 'GET', undefined, undefined, { origin: visitorOrigin, role: 'none' });
+    expect(current.status).toBe(200);
+    expect(current.headers.get('Access-Control-Allow-Origin')).toBe(visitorOrigin);
+    expect(current.headers.get('Access-Control-Allow-Credentials')).toBe('true');
+    expect(current.headers.get('Cache-Control')).toBe('no-store');
+    expect((await h.call(visitor + 'current', 'GET', undefined, undefined, { origin: 'https://unlisted.example', role: 'none' })).headers.has('Access-Control-Allow-Origin')).toBe(false);
+    expect(await current.json()).toMatchObject({ revision: rev });
+    const manifest = await h.call(publicPath(rev, 'manifest')).then(r => r.json()) as { documentHash: string };
+    const document = new Uint8Array(await (await h.call(publicPath(rev, 'station'))).arrayBuffer());
+    expect(await sha256(document)).toBe(manifest.documentHash);
+    for (const internal of ['LAB-private-actor', 'LAB-private-holder', 'LAB-private-publish']) expect(Buffer.from(document).toString()).not.toContain(internal);
+    const files: PackageFile[] = [];
+    for (const asset of draft.data.assets) {
+      const reply = await h.call(publicPath(rev, `assets/${asset.id}`), 'GET', undefined, undefined, { role: 'none' });
+      expect(reply.status).toBe(200);
+      const bytes = new Uint8Array(await reply.arrayBuffer());
+      files.push({ path: asset.path, mimeType: asset.mimeType, contentHash: await sha256(bytes), byteLength: bytes.byteLength });
+    }
+    const checked = validatePublishedDataset(JSON.parse(Buffer.from(document).toString()), files);
+    expect(checked.ok).toBe(true);
+    for (const path of [publicPath(rev, 'package'), publicPath(rev, 'media-review'), publicPath(rev, 'approval')]) {
+      expect((await h.call(path, 'GET', undefined, undefined, { role: 'none' })).status).toBe(404);
+    }
+    expect(await h.call(publicPath(rev, 'control')).then(r => r.json())).toEqual({ status: 'fresh', closedEdgeIds: [draft.data.edges[0]!.id] });
+    h.setNow('2026-12-09T03:00:00.000Z');
+    expect(await h.call(publicPath(rev, 'control')).then(r => r.json())).toEqual({ status: 'unavailable' });
+    if (checked.ok) {
+      const dataset = checked.value.dataset;
+      const navigation = findRoute(dataset, { stationId: 'LAB', publicationVersion: rev,
+        origin: { kind: 'qr', qrId: dataset.data.qrLocations[0]!.id }, destinationId: dataset.data.destinations[0]!.id, profile: 'shortest',
+      }, { purpose: 'operational', publicationTrusted: true, engineVersion: dataset.engineVersion, closure: { status: 'unavailable' } });
+      expect(navigation).toMatchObject({ ok: false, error: { code: 'closure-status-unavailable' } });
+    }
+    h.setNow('2026-12-09T05:00:00.000Z');
+    expect((await h.call(publicPath(rev, 'assets/LAB-A101'))).status).toBe(404);
+  });
+
+  it('게시 실패·충돌 후 기존 공개본을 보존하고 검증된 이전 revision을 복구합니다', async () => {
+    const h = setup();
+    const firstFixture = fixture();
+    const first = await save(h, firstFixture.zip);
+    await confirm(h, first, firstFixture.draft);
+    expect((await h.call(act(first, 'publish'), 'POST', approval(first, null))).status).toBe(201);
+    const secondFixture = fixture(d => { d.revision = 'LAB-second'; });
+    const second = await save(h, secondFixture.zip, first);
+    await confirm(h, second, secondFixture.draft);
+    expect((await h.call(act(first, 'publish'), 'POST', approval(first, first))).status).toBe(409);
+    h.bucket.failure = '/published/current.json';
+    expect((await h.call(act(second, 'publish'), 'POST', approval(second, first))).status).toBe(503);
+    expect(await h.call(visitor + 'current').then(r => r.json())).toMatchObject({ revision: first });
+    expect((await h.call(publicPath(second, 'station'))).status).toBe(404);
+    h.bucket.failure = '';
+    h.setNow('2026-12-09T01:01:00.000Z');
+    expect((await h.call(act(second, 'publish'), 'POST', approval(second, first))).status).toBe(201);
+    expect((await h.call(act(first, 'rollback'), 'POST', approval(first, first))).status).toBe(409);
+    expect((await h.call(act(first, 'rollback'), 'POST', approval(first, second))).status).toBe(201);
+    expect(await h.call(visitor + 'current').then(r => r.json())).toMatchObject({ revision: first });
+    expect((await h.call(publicPath(second, 'station'))).status).toBe(200);
+    const mediaReceipt = await h.call(act(first, 'media-review')).then(r => r.json()) as { etag: string };
+    expect((await h.call(act(first, 'media-review'), 'PUT', { revoke: true, evidenceRef: 'LAB-withdrawn' }, null)).status).toBe(409);
+    expect((await h.call(act(first, 'media-review'), 'PUT', { revoke: true, evidenceRef: 'LAB-withdrawn' }, mediaReceipt.etag)).status).toBe(200);
+    expect((await h.call(visitor + 'current')).status).toBe(404);
+    expect((await h.call(publicPath(first, 'assets/LAB-A101'))).status).toBe(404);
+  });
+
+  it('재사용한 Access 검증기는 실제 서명·audience·역 권한을 확인합니다', async () => {
+    const pair = await generateKeyPair('RS256');
+    const publicKey = await exportJWK(pair.publicKey);
+    const access = { STATION_CLOUD_ENABLED: 'true', STATION_ACCESS_TEAM: 'mock.cloudflareaccess.com', STATION_ACCESS_AUD: 'LAB-audience',
+      STATION_ADMIN_ROLES: JSON.stringify({ laboratory: { stations: ['LAB'], canWrite: true, canPublish: false } }) };
+    const verifiedFetch: typeof fetch = async () => Response.json({ keys: [{ ...publicKey, kid: 'LAB-key' }] });
+    const claim = new SignJWT({ type: 'app' }).setProtectedHeader({ alg: 'RS256', kid: 'LAB-key' }).setSubject('laboratory')
+      .setIssuer('https://mock.cloudflareaccess.com').setAudience('LAB-audience').setIssuedAt().setExpirationTime('5m');
+    const assertion = await claim.sign(pair.privateKey);
+    const request = new Request('https://cms.example.org/api/admin/stations/LAB/current', { headers: { 'Cf-Access-Jwt-Assertion': assertion } });
+    expect(await authenticate(request, access, 'LAB', verifiedFetch)).toMatchObject({ canWrite: true, canPublish: false });
+    expect(await authenticate(request, access, 'TEST', verifiedFetch)).toBeNull();
+    expect(await authenticate(request, { ...access, STATION_ACCESS_AUD: 'other-audience' }, 'LAB', verifiedFetch)).toBeNull();
+  });
+});
+
+it('로컬 검증 기록은 현재 자료 revision에 결합되며 승인 근거를 임의 생성하지 않습니다', () => {
+  const draft = fixture().draft;
+  const ws = { draft, files: new Map<string, Blob>(), meta: emptyMeta() };
+  const asset = draft.data.assets[0]!;
+  const proof = { reference: 'LAB-reviewed', verifiedAt: '2026-12-09T00:00:00Z', mediaApproval: 'LAB-approved', eligible: true };
+  expect(recordReview(ws, `asset:${asset.id}`, 'outdated', proof, new Date(clock)).ok).toBe(false);
+  expect(recordReview(ws, `asset:${asset.id}`, asset.revision, { ...proof, reference: 'scan private document' }, new Date(clock)).ok).toBe(false);
+  const checked = recordReview(ws, `asset:${asset.id}`, asset.revision, proof, new Date(clock));
+  expect(checked.ok).toBe(true);
+  if (!checked.ok) return;
+  expect(checked.value.draft.revision).not.toBe(draft.revision);
+  expect(checked.value.draft.data.assets[0]).toMatchObject({
+    revision: asset.revision, usageApproval: { status: 'approved', evidenceRef: 'LAB-approved' },
+    verification: { status: 'verified', evidence: { revision: asset.revision, reference: 'LAB-reviewed' } },
+  });
+});

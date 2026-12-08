@@ -19,3 +19,6 @@ dist-preview/
 !.dev.vars.example
 # 미리보기용 지도 편집기 복사본 (편집기 저장소에서 가져옴)
 src/ui/admin/preview/vendor/
+
+# Pages Functions의 로컬 런타임과 R2 시험 산출물
+.wrangler/

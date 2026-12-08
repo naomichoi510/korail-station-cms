@@ -5,6 +5,7 @@ import { draftProblems } from '../../exchange/stationZip';
 import { asciiCompare } from '../../lib/ascii';
 import type { SaveStatus } from '../workspace/usePersistence';
 import { TopBar } from './components/Navigation';
+import { RecordReviews } from './RecordReviews';
 import { LiveFloors } from './LiveFloors';
 import { BilingualFields, LiveRecords } from './LiveRecords';
 import { HomeScreen } from './screens/HomeScreen';
@@ -109,6 +110,7 @@ export function LiveAdmin(p: Props) {
       {view === 'records' && <LiveRecords ws={ws} apply={apply} />}
       {view === 'backup' && <div className="live-columns">
         {p.exchange}
+        <RecordReviews key={station.id} ws={ws} apply={apply} />
         <section className="stack" aria-label="초안 구조 검사">
           <h2>초안 구조 검사</h2>
           <p>경로 엔진 검증, 현장 확인 및 운영 게시는 별도입니다.</p>
