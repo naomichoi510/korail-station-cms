@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { addEdge, addFloorWithMap, addNode, createStation } from '../../src/domain/editor/commands';
-import { attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt, type PhotoInput } from '../../src/domain/editor/photos';
+import { addEdge, addFloorWithMap, addNode, createStation, saveDestination, updateNode } from '../../src/domain/editor/commands';
+import { attachArrivalPhoto, attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt, updateArrivalPhoto, type PhotoInput } from '../../src/domain/editor/photos';
 import type { CommandResult, StationWorkspace } from '../../src/domain/editor/state';
 import { inspectRasterFile, sniffRaster } from '../../src/exchange/rasterFile';
 
@@ -112,4 +112,30 @@ describe('구간 사진 연결', () => {
     const a = must(setEdgeArrow(p, 'DJN-E001', { x: 0.25, y: 0.75, rotation: -90 }));
     expect(a.draft.data.edges[0]!.guide.arrow).toEqual({ x: 0.25, y: 0.75, rotation: 270, photoRevision: p.draft.data.edges[0]!.guide.photo!.assetRevision });
   });
+});
+
+it('도착 사진을 별도로 저장하고 교체·해제 시 구간 사진과 기존 작업본을 보존합니다', () => {
+  const ws = must(updateNode(ws2(), 'DJN-N001', { roles: ['destination'] }));
+  const withDestination = must(saveDestination(ws, null, {
+    nodeId: 'DJN-N001', name: { ko: '합성 목적지', en: 'Synthetic destination' },
+    description: { ko: '', en: '' }, platformNumber: null,
+  }));
+  const withGuide = must(attachEdgePhoto(withDestination, 'DJN-E001', photo('aa'))).ws;
+  const id = 'DJN-D001';
+  const attached = must(attachArrivalPhoto(withGuide, id, photo('aa')));
+  const arrivalId = attached.draft.data.destinations[0]!.arrivalPhoto!.assetId;
+  expect(attached.draft.data.assets.find(asset => asset.id === arrivalId)).toMatchObject({
+    kind: 'arrivalPhoto', source: 'provided', developmentOnly: true, usageApproval: { status: 'pending', evidenceRef: null },
+  });
+  expect(withGuide.draft.data.destinations[0]!.arrivalPhoto).toBeNull();
+  expect(must(attachArrivalPhoto(attached, id, photo('aa')))).toBe(attached);
+  const alt = { ko: '합성 안내 사진', en: 'Synthetic photo' };
+  const changed = must(updateArrivalPhoto(attached, id, alt));
+  const replaced = must(attachArrivalPhoto(changed, id, photo('bb', 'png')));
+  expect(replaced.draft.data.destinations[0]!.arrivalPhoto?.alt).toEqual(alt);
+  expect(replaced.files.has(`assets/${arrivalId}.jpg`)).toBe(false);
+  const removed = must(updateArrivalPhoto(replaced, id, null));
+  expect(removed.draft.data.destinations[0]!.arrivalPhoto).toBeNull();
+  expect(removed.draft.data.assets.map(asset => asset.kind)).toEqual(['floorMap', 'guidePhoto']);
+  expect(removed.draft.data.edges).toEqual(withGuide.draft.data.edges);
 });

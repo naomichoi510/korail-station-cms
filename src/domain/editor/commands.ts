@@ -5,6 +5,7 @@ import { formatObjectId, isObjectId, isQrId, isSlug, isStationId, nextObjectId, 
 import { assetRevision, bumpRevision, INITIAL_REVISION } from '../revision';
 import { emptyMeta, fail, ok, type CommandResult, type Data, type StationWorkspace } from './state';
 import { isInsideViewBox, quantizePoint } from '../coords/viewport';
+import { asciiCompare } from '../../lib/ascii';
 
 const text = (ko = '', en = ''): LocalizedText => ({ ko, en });
 const unverified = { status: 'unverified', evidence: null } as const;
@@ -162,7 +163,46 @@ export function saveDestinationMenu(ws: StationWorkspace, fields: MenuFields, ed
 
 export function deleteNavigationEntry(ws: StationWorkspace, id: string): CommandResult {
   const data = ws.draft.data;
+  if (!data.navigationEntries.some(entry => entry.id === id)) return fail('삭제할 메뉴가 없습니다.');
   return ok(commit(ws, { ...data, navigationEntries: data.navigationEntries.filter(e => e.id !== id) }));
+}
+
+export function renameNavigationEntry(ws: StationWorkspace, id: string, ko: string): CommandResult {
+  const data = ws.draft.data;
+  const entry = data.navigationEntries.find(item => item.id === id);
+  const name = ko.trim();
+  if (!entry || !name) return fail('메뉴와 변경할 이름을 확인하세요.');
+  if (entry.name.ko === name) return ok(ws);
+  return ok(commit(ws, {
+    ...data,
+    navigationEntries: data.navigationEntries.map(item => item === entry ? { ...item, name: { ...item.name, ko: name } } : item),
+  }));
+}
+
+/** 출입구와 교통수단처럼 카테고리를 공유하는 목록은 선택된 슬롯 안에서 순서를 바꿉니다. */
+export function reorderNavigationEntries(ws: StationWorkspace, categoryId: string, ids: readonly string[]): CommandResult {
+  const data = ws.draft.data;
+  const sorted = data.navigationEntries.filter(entry => entry.categoryId === categoryId)
+    .sort((a, b) => a.order - b.order || asciiCompare(a.id, b.id));
+  const selected = new Set(ids);
+  const current = sorted.filter(entry => selected.has(entry.id));
+  if (selected.size !== ids.length || current.length !== ids.length) return fail('순서를 바꿀 메뉴 목록을 다시 확인하세요.');
+  if (current.every((entry, index) => entry.id === ids[index])) return ok(ws);
+
+  const duplicateOrder = new Set(sorted.map(entry => entry.order)).size !== sorted.length;
+  const nextOrder = new Map<string, number>();
+  let next = 0;
+  sorted.forEach((entry, index) => {
+    const id = selected.has(entry.id) ? ids[next++]! : entry.id;
+    nextOrder.set(id, duplicateOrder ? index + 1 : entry.order);
+  });
+  return ok(commit(ws, {
+    ...data,
+    navigationEntries: data.navigationEntries.map(entry => {
+      const order = nextOrder.get(entry.id);
+      return order === undefined || order === entry.order ? entry : { ...entry, order };
+    }),
+  }));
 }
 
 // ───────────────────────── 층·평면도 ─────────────────────────

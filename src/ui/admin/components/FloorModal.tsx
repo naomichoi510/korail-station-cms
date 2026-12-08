@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FloorMapInput } from '../../../domain/editor/commands';
 import { inspectSvgFile } from '../../../exchange/svgFile';
+import { readPrivatePlan } from '../../../exchange/privatePlan';
+import type { PrivatePlan, ScaleMeasurement } from '../../../domain/editor/privateData';
+import type { ViewBox } from '../../../contract';
 import { IconX16 } from '../icons';
 import { Button } from './Button';
 import { Input } from './Controls';
 import { Scrim } from './Photo';
+import { FloorCalibration, useLocalBlobUrl } from './FloorCalibration';
 
 /** 층 추가 모달이 넘기는 값 — 기존 addFloorWithMap(층 번호·이름·지도) + setFloorScale(축척·근거) 입력과 같음 */
 export interface FloorModalSubmit {
@@ -14,10 +18,10 @@ export interface FloorModalSubmit {
   /** 새로 고른 지도 SVG. 수정·평면도 교체에서 고르지 않았으면 null */
   map: FloorMapInput | null;
   svgName: string | null;
-  /** TODO(contract): 원본 평면도는 v1.1에 자리가 없어 화면에서만 씀(저장 안 됨) */
-  source: { name: string; size: number } | null;
+  source: PrivatePlan | null;
   /** 둘 다 비면 null (축척은 나중에 입력 가능) */
   scale: { metersPerUnit: number; evidence: string } | null;
+  measurement: (ScaleMeasurement & { planHash: string | null }) | null;
 }
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
@@ -35,6 +39,10 @@ export interface FloorModalInitial {
   nameEn: string;
   svgName: string;
   sourceName: string;
+  source?: PrivatePlan;
+  viewBox?: ViewBox;
+  mapUrl?: string;
+  calibration?: ScaleMeasurement & { planHash: string | null };
   scale: { metersPerUnit: number; evidence: string } | null;
 }
 
@@ -63,10 +71,18 @@ export function FloorModal({
   onSubmit: (v: FloorModalSubmit) => string | null;
 }) {
   const [svg, setSvg] = useState<{ name: string; map: FloorMapInput } | null>(null);
-  const [source, setSource] = useState<{ name: string; size: number } | null>(null);
+  const [source, setSource] = useState<PrivatePlan | null>(null);
+  const [sourceReading, setSourceReading] = useState(false);
+  const [sourceProblem, setSourceProblem] = useState('');
+  const sourceRead = useRef(0);
   const showInfo = mode === 'add' || mode === 'edit';
   const showSvg = mode !== 'replace-plan';
-  const showPlan = !workspace && mode !== 'replace-svg';
+  const showPlan = mode !== 'replace-svg';
+  const showScale = showInfo || (workspace && mode === 'replace-svg');
+  const initialScale = mode === 'replace-svg' ? undefined : initial?.scale;
+  const [mpu, setMpu] = useState(initialScale ? String(initialScale.metersPerUnit) : '');
+  const [evidenceRef, setEvidenceRef] = useState(initialScale?.evidence ?? '');
+  const [measurement, setMeasurement] = useState<FloorModalSubmit['measurement']>(null);
   const t = TITLES[mode];
   const [problems, setProblems] = useState<readonly string[]>([]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -74,6 +90,25 @@ export function FloorModal({
   const svgRead = useRef(0);
   const svgInput = useRef<HTMLInputElement>(null);
   const srcInput = useRef<HTMLInputElement>(null);
+  const mapUrl = useLocalBlobUrl(svg?.map.bytes);
+  const sourceUrl = useLocalBlobUrl((source ?? initial?.source)?.bytes);
+  const viewBox = svg?.map.viewBox ?? (mode !== 'replace-svg' ? initial?.viewBox : undefined);
+
+  async function pickSource(file: File | undefined) {
+    if (!file) return;
+    const request = ++sourceRead.current;
+    setSourceReading(true);
+    setSourceProblem('');
+    setSource(null);
+    try {
+      const next = await readPrivatePlan(file);
+      if (request === sourceRead.current) setSource(next);
+    } catch (error) {
+      if (request === sourceRead.current) setSourceProblem(error instanceof Error ? error.message : '원본 평면도를 읽을 수 없습니다.');
+    } finally {
+      if (request === sourceRead.current) setSourceReading(false);
+    }
+  }
 
   useEffect(() => {
     if (workspace) return;
@@ -97,6 +132,8 @@ export function FloorModal({
     if (!file) return;
     const request = ++svgRead.current;
     setSvg(null);
+    setMeasurement(null);
+    if (mode === 'replace-svg') { setMpu(''); setEvidenceRef(''); }
     setProblems([]);
     if (!/\.svg$/i.test(file.name)) {
       setReading(false);
@@ -128,17 +165,17 @@ export function FloorModal({
         aria-labelledby="floor-modal-title"
         onSubmit={(e) => {
           e.preventDefault();
-          if (reading) return;
+          if (reading || sourceReading) return;
           const fd = new FormData(e.currentTarget);
           const n = showInfo ? Number(fd.get('floorNumber')) : (initial?.floorNumber ?? 0);
           const ko = showInfo ? String(fd.get('nameKo') ?? '').trim() : (initial?.nameKo ?? '');
           const en = showInfo ? String(fd.get('nameEn') ?? '').trim() : (initial?.nameEn ?? '');
-          const mpuText = showInfo ? String(fd.get('mpu') ?? '').trim() : initial?.scale ? String(initial.scale.metersPerUnit) : '';
-          const evidence = showInfo ? String(fd.get('evidence') ?? '').trim() : (initial?.scale?.evidence ?? '');
+          const mpuText = showScale ? mpu.trim() : '';
+          const evidence = showScale ? evidenceRef.trim() : '';
           const errs: string[] = [];
           if ((mode === 'add' || mode === 'replace-svg') && !svg) errs.push('지도 SVG 파일을 고르세요.');
           if (mode === 'replace-plan' && !source) errs.push('평면도 파일을 고르세요.');
-          if ((mpuText || evidence) && !(Number(mpuText) > 0 && evidence)) errs.push('축척은 0보다 큰 수와 축척 근거를 함께 넣어 주세요.');
+          if ((mpuText || evidence) && !(Number.isFinite(Number(mpuText)) && Number(mpuText) > 0 && evidence)) errs.push('축척은 0보다 큰 수와 축척 근거를 함께 넣어 주세요.');
           if (errs.length) return setProblems(errs);
           const err = onSubmit({
             floorNumber: n,
@@ -148,6 +185,7 @@ export function FloorModal({
             svgName: svg?.name ?? null,
             source,
             scale: mpuText ? { metersPerUnit: Number(mpuText), evidence } : null,
+            measurement,
           });
           if (err) setProblems([err]);
           else dialog.current?.close();
@@ -197,39 +235,60 @@ export function FloorModal({
             />
           )}
           <input ref={svgInput} type="file" accept=".svg,image/svg+xml" hidden aria-label="지도 SVG 파일" onChange={(e) => { void pickSvg(e.target.files?.[0]); e.currentTarget.value = ''; }} />
-          {/* TODO(contract): 원본 평면도는 v1.1에 자리가 없어 저장되지 않음. Figma는 필수(*) 표시 */}
-          {workspace && showInfo && <p className="modal__note t-body-13-regular">원본 평면도는 별도 보관합니다. 확인한 축척과 근거를 입력하세요.</p>}
-          {showPlan && (
+          {showPlan && <>
             <FileSlot
               title={mode === 'replace-plan' ? '새 원본 평면도' : '원본 평면도'}
-              required={mode !== 'edit'}
-              file={source ? { name: source.name, meta: kb(source.size) } : initial?.sourceName && mode === 'edit' ? { name: initial.sourceName, meta: '지금 파일' } : null}
+              required={mode === 'replace-plan'}
+              file={source ? { name: source.name, meta: kb(source.bytes.size) } : initial?.sourceName && mode === 'edit' ? { name: initial.sourceName, meta: '이 브라우저에 등록됨' } : null}
               current={mode === 'replace-plan' ? initial?.sourceName : undefined}
               onPick={() => srcInput.current?.click()}
             />
-          )}
+            {workspace && <p className="modal__note t-body-13-regular">원본 평면도는 이 브라우저에만 저장합니다. ZIP·클라우드와 공개 지도에는 포함되지 않습니다.</p>}
+            {sourceUrl && <a className="link-button" href={sourceUrl} download={(source ?? initial?.source)?.name}>원본 평면도 내려받기</a>}
+            {sourceUrl && (source ?? initial?.source)?.bytes.type.startsWith('image/') && <details>
+              <summary>원본 이미지 미리보기</summary>
+              <img className="private-plan-preview" src={sourceUrl} alt="이 브라우저에 있는 원본 평면도" />
+            </details>}
+            {sourceReading && <p role="status">원본 평면도를 확인하는 중입니다.</p>}
+            {sourceProblem && <p role="alert">{sourceProblem}</p>}
+          </>}
           <input
             ref={srcInput}
             type="file"
-            accept=".pdf,.png,.jpg,.jpeg"
+            accept=".pdf,.png,.jpg,.jpeg,.webp"
             hidden
             aria-label="원본 평면도 파일"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) setSource({ name: f.name, size: f.size });
+              void pickSource(e.target.files?.[0]);
+              e.currentTarget.value = '';
             }}
           />
-          {showInfo && (
+          {showScale && (
             <div className="form-scale">
               <p className="t-body-13-bold">축척</p>
               <div className="form-row">
                 <Field label="지도 1단위 = ? m" width={140}>
-                  <Input name="mpu" type="number" min={0} step="any" placeholder="0.133" aria-label="지도 1단위 = ? m" defaultValue={initial?.scale?.metersPerUnit} />
+                  <Input name="mpu" type="number" min={0} step="any" placeholder="0.133" aria-label="지도 1단위 = ? m" value={mpu}
+                    onChange={e => { setMpu(e.target.value); setMeasurement(null); }} />
                 </Field>
                 <Field label="축척 근거">
-                  <Input name="evidence" placeholder="예: 평면도 A-B01 · S=1/200" aria-label="축척 근거" defaultValue={initial?.scale?.evidence} />
+                  <Input name="evidence" placeholder="예: SCALE-F003-01" aria-label="축척 근거" value={evidenceRef}
+                    onChange={e => { setEvidenceRef(e.target.value); setMeasurement(null); }} />
                 </Field>
               </div>
+              {workspace && viewBox && <FloorCalibration key={svg?.map.contentHash ?? initial?.svgName} viewBox={viewBox}
+                mapUrl={mapUrl ?? initial?.mapUrl} onCalculate={(value, proof) => {
+                  setMpu(String(value));
+                  setEvidenceRef(proof.reference);
+                  setMeasurement({ ...proof, planHash: (source ?? initial?.source)?.contentHash ?? null });
+                }} />}
+              {mode === 'edit' && initial?.calibration && !measurement && <p className="modal__note">
+                저장한 기준점 ({initial.calibration.first.x}, {initial.calibration.first.y}) → ({initial.calibration.second.x}, {initial.calibration.second.y})
+                {' · 실제 거리 '}{initial.calibration.meters} m
+                {(source ?? initial.source)?.contentHash !== (initial.calibration.planHash ?? undefined) && ' · 확인 때 사용한 원본과 현재 원본이 다릅니다.'}
+              </p>}
+              {measurement && measurement.planHash !== ((source ?? initial?.source)?.contentHash ?? null) &&
+                <p className="modal__note">현재 계산은 교체 전 원본으로 기록됩니다. 새 원본에서 다시 확인하려면 계산 결과를 다시 적용하세요.</p>}
             </div>
           )}
           {problems.length > 0 && (
@@ -244,7 +303,8 @@ export function FloorModal({
           <Button variant="secondary" onClick={close}>
             취소
           </Button>
-          <Button htmlType="submit" disabled={reading || (workspace && (mode === 'add' || mode === 'replace-svg') && !svg)}>{t.submit}</Button>
+          <Button htmlType="submit" disabled={reading || sourceReading || Boolean(sourceProblem) ||
+            (workspace && (mode === 'add' || mode === 'replace-svg') && !svg) || (mode === 'replace-plan' && !source)}>{t.submit}</Button>
         </div>
       </form>
   );

@@ -10,7 +10,7 @@ export interface FloorCardView {
   /** 지도 SVG 축소 미리보기 (object URL). 없으면 회색 상자 */
   previewUrl: string | null;
   svgName: string;
-  /** TODO(contract): 원본 평면도 파일은 v1.1에 자리가 없어 화면에서만 */
+  /** 현재 브라우저에서 등록한 원본 평면도 이름 */
   sourceName: string;
   /** 예: "1단위 = 0.133m" — 없으면 '미입력' */
   scaleText: string;
@@ -39,6 +39,7 @@ export function FloorListScreen({ floors, onOpen, onAdd, onManage }: { floors: F
                   <div className="floor-card__actions">
                     <button type="button" onClick={e => selectFloorAction(e.currentTarget, onManage, f.id, 'edit')}>층 정보 수정</button>
                     <button type="button" onClick={e => selectFloorAction(e.currentTarget, onManage, f.id, 'replace-svg')}>지도 SVG 교체</button>
+                    <button type="button" onClick={e => selectFloorAction(e.currentTarget, onManage, f.id, 'replace-plan')}>원본 평면도 등록·교체</button>
                     <button type="button" className="floor-card__danger" onClick={e => selectFloorAction(e.currentTarget, onManage, f.id, 'delete')}>층 삭제</button>
                   </div>
                 </details>}

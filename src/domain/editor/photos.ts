@@ -26,6 +26,32 @@ function touchGuide(edge: DirectedEdge, guidePatch: Partial<DirectedEdge['guide'
   return { ...edge, guide };
 }
 
+function newPhotoAsset(ws: StationWorkspace, photo: PhotoInput, kind: 'guidePhoto' | 'arrivalPhoto') {
+  const data = ws.draft.data;
+  const stationId = data.station.id;
+  const issued = nextObjectId(stationId, 'A', data.assets.map((a) => a.id), ws.meta.issuedMax.A);
+  const assetId = issued.id;
+  const asset: Asset = {
+    id: assetId,
+    path: `assets/${assetId}.${photo.ext}`,
+    contentHash: photo.contentHash,
+    byteLength: photo.byteLength,
+    source: 'provided',
+    usageApproval: { status: 'pending', evidenceRef: null },
+    kind,
+    mimeType: photo.mimeType,
+    width: photo.width,
+    height: photo.height,
+    revision: assetRevision(assetId),
+    developmentOnly: true,
+    verification: { ...unverified },
+  };
+  const files = new Map(ws.files);
+  files.set(asset.path, photo.bytes);
+  const meta = { ...ws.meta, issuedMax: { ...ws.meta.issuedMax, A: issued.issuedMax } };
+  return { asset, files, meta };
+}
+
 /**
  * 구간 안내 사진을 연결하거나 교체합니다.
  * - 새 사진은 새 guidePhoto Asset(source=provided, 사용 승인 pending, 개발용, 미검증)으로 등록합니다.
@@ -39,32 +65,13 @@ export function attachEdgePhoto(ws: StationWorkspace, edgeId: string, photo: Pho
   const current = edge.guide.photo ? data.assets.find((a) => a.id === edge.guide.photo!.assetId) : undefined;
   if (current && current.contentHash === photo.contentHash) return ok({ ws, assetId: current.id, replaced: false, arrowRemoved: false });
 
-  const stationId = data.station.id;
-  const issued = nextObjectId(stationId, 'A', data.assets.map((a) => a.id), ws.meta.issuedMax.A);
-  const assetId = issued.id;
-  const asset: Asset = {
-    id: assetId,
-    path: `assets/${assetId}.${photo.ext}`,
-    contentHash: photo.contentHash,
-    byteLength: photo.byteLength,
-    source: 'provided',
-    usageApproval: { status: 'pending', evidenceRef: null },
-    kind: 'guidePhoto',
-    mimeType: photo.mimeType,
-    width: photo.width,
-    height: photo.height,
-    revision: assetRevision(assetId),
-    developmentOnly: true,
-    verification: { ...unverified },
-  };
+  const { asset, files, meta } = newPhotoAsset(ws, photo, 'guidePhoto');
+  const assetId = asset.id;
   const ref: PhotoRef = { assetId, assetRevision: asset.revision, alt: edge.guide.photo?.alt ?? { ko: '', en: '' } };
   const arrowRemoved = edge.guide.arrow !== null;
   const nextEdge = touchGuide(edge, { photo: ref, arrow: null });
-  const files = new Map(ws.files);
-  files.set(asset.path, photo.bytes);
   let next: Data = { ...data, assets: [...data.assets, asset], edges: data.edges.map((e) => (e.id === edgeId ? nextEdge : e)) };
   if (current) next = dropOrphanAssets(next, files, [current.id]);
-  const meta = { ...ws.meta, issuedMax: { ...ws.meta.issuedMax, A: issued.issuedMax } };
   return ok({ ws: commit(ws, next, meta, files), assetId, replaced: current !== undefined, arrowRemoved });
 }
 
@@ -77,6 +84,36 @@ export function detachEdgePhoto(ws: StationWorkspace, edgeId: string): CommandRe
   let next: Data = { ...data, edges: data.edges.map((e) => (e.id === edgeId ? touchGuide(e, { photo: null, arrow: null }) : e)) };
   next = dropOrphanAssets(next, files, [edge.guide.photo.assetId]);
   return ok(commit(ws, next, ws.meta, files));
+}
+
+/** 목적지 도착 사진은 구간 사진과 구분하며 저장 시 기존 목적지 검증을 무효화합니다. */
+export function attachArrivalPhoto(ws: StationWorkspace, destinationId: string, photo: PhotoInput): CommandResult {
+  const data = ws.draft.data;
+  const destination = data.destinations.find(item => item.id === destinationId);
+  if (!destination) return fail('목적지를 찾을 수 없습니다.');
+  const previous = destination.arrivalPhoto;
+  if (previous && data.assets.find(asset => asset.id === previous.assetId)?.contentHash === photo.contentHash) return ok(ws);
+  const { asset, files, meta } = newPhotoAsset(ws, photo, 'arrivalPhoto');
+  const ref = { assetId: asset.id, assetRevision: asset.revision, alt: previous?.alt ?? { ko: '', en: '' } };
+  const destinations = data.destinations.map(item => item === destination ? {
+    ...item, arrivalPhoto: ref, revision: bumpRevision(item.revision), verification: { ...unverified },
+  } : item);
+  const next = { ...data, destinations, assets: [...data.assets, asset] };
+  return ok(commit(ws, previous ? dropOrphanAssets(next, files, [previous.assetId]) : next, meta, files));
+}
+
+export function updateArrivalPhoto(ws: StationWorkspace, destinationId: string, alt: LocalizedText | null): CommandResult {
+  const data = ws.draft.data;
+  const destination = data.destinations.find(item => item.id === destinationId);
+  const photo = destination?.arrivalPhoto;
+  if (!photo) return fail('사진이 연결된 목적지가 아닙니다.');
+  if (alt && photo.alt.ko === alt.ko && photo.alt.en === alt.en) return ok(ws);
+  const destinations = data.destinations.map(item => item === destination ? {
+    ...item, arrivalPhoto: alt ? { ...photo, alt } : null, revision: bumpRevision(item.revision), verification: { ...unverified },
+  } : item);
+  const files = new Map(ws.files);
+  const next = { ...data, destinations };
+  return ok(commit(ws, alt ? next : dropOrphanAssets(next, files, [photo.assetId]), ws.meta, files));
 }
 
 /** 사진 대체텍스트(한영). PhotoRef.alt가 유일한 원본이며 자동으로 만들지 않습니다. */

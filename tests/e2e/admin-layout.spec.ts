@@ -72,6 +72,9 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1100, 768]] as const) 
     await expect(inspector).toBeInViewport();
     await expect(inspector.getByRole('button', { name: '이 방향 구간 삭제' })).toBeInViewport();
     await page.getByRole('button', { name: '확대', exact: true }).click();
+    const nativeZoom = page.getByRole('button', { name: '100% 배율로 보기', exact: true });
+    await nativeZoom.click();
+    await expect(nativeZoom).toHaveText('100%');
     await page.getByRole('button', { name: '맞춤', exact: true }).click();
     await inspector.getByRole('tab', { name: '안내', exact: true }).click();
     await expect(inspector.getByRole('textbox', { name: '안내 문구 영어' })).toBeVisible();

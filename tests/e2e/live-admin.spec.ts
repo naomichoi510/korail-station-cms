@@ -173,7 +173,13 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   const inspector = page.getByLabel('구간 정보');
   await inspector.getByRole('tab', { name: '안내' }).click();
   await expect(inspector).toContainText('미입력');
-  await inspector.locator('input[type=file]').setInputFiles('contract/v1.1/assets/TEST-A101.png');
+  await inspector.getByRole('button', { name: '사진 업로드', exact: true }).click();
+  const photoDialog = page.getByRole('dialog', { name: '안내 사진' });
+  await expect(photoDialog.getByRole('button', { name: '적용', exact: true })).toBeDisabled();
+  await photoDialog.locator('input[type=file]').setInputFiles('contract/v1.1/assets/TEST-A101.png');
+  await expect(inspector.getByLabel('구간 사진').locator('img')).toHaveCount(0);
+  await photoDialog.getByRole('button', { name: '적용', exact: true }).click();
+  await expect(photoDialog).toHaveCount(0);
   await expect(inspector.getByLabel('구간 사진').locator('img')).toBeVisible();
   await inspector.getByRole('button', { name: '화살표 넣기' }).click();
   await inspector.locator('.photo-frame').click();
