@@ -413,9 +413,10 @@ const tilePrev={store:`<svg width="64" height="26" viewBox="0 0 64 26"><rect x="
   facility:`<svg width="72" height="26" viewBox="0 0 72 26"><rect x="1" y="1" width="70" height="24" rx="4" fill="${C.b100}"/><text x="36" y="17" font-family="${FONT}" font-size="11" font-weight="500" fill="${C.b800}" text-anchor="middle">시설</text></svg>`,
   room:`<svg width="72" height="26" viewBox="0 0 72 26"><rect x="1" y="1" width="70" height="24" rx="4" fill="${C.n100}"/><text x="36" y="17" font-family="${FONT}" font-size="11" font-weight="500" fill="${C.n500}" text-anchor="middle">운영시설</text></svg>`,
   text:`<svg width="64" height="26" viewBox="0 0 64 26"><text x="32" y="18" font-family="${FONT}" font-size="15" font-weight="700" fill="${C.n400}" text-anchor="middle">맞 이 방</text></svg>`,
+  freeText:`<svg width="64" height="26" viewBox="0 0 64 26"><text x="32" y="17" font-family="${FONT}" font-size="12" font-weight="700" fill="${C.n600}" text-anchor="middle">글자</text></svg>`,
   you:`<svg width="26" height="26" viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="${C.b500}" fill-opacity=".35"/><circle cx="22" cy="22" r="11" fill="#fff"/><circle cx="22" cy="22" r="7" fill="${C.b500}"/></svg>`};
-/* tile labels follow Figma 558:7712. TODO(design): Figma's 6th tile is "글자 입력"; the editor has no free-text element yet, so the existing "현재 위치" tile stays */
-const TILES=[['store','매장'],['storeGray','운영시설'],['facility','시설 블록'],['room','운영시설 블록'],['text','구역 글자'],['you','현재 위치']];
+/* tile labels follow Figma 558:7712. 6th tile "글자 입력" reuses the existing text element (k:'text'); 현재 위치 elements already on a map still render */
+const TILES=[['store','매장'],['storeGray','운영시설'],['facility','시설 블록'],['room','운영시설 블록'],['text','구역 글자'],['freeText','글자 입력']];
 $('palBlocks').innerHTML=TILES.map(([k,n])=>`<button class="tile" data-tile="${k}">${tilePrev[k]}<span>${n}</span></button>`).join('');
 function center(){return {x:vb.x+vb.w/2,y:vb.y+vb.h/2};}
 function add(e){if(!base){toast('먼저 SVG 지도를 여세요'); return;} checkpoint(); e.id=uid(); items.push(e); sel=new Set([e.id]); refresh();}
@@ -426,6 +427,7 @@ $('palBlocks').onclick=ev=>{const b=ev.target.closest('[data-tile]'); if(!b) ret
   if(t==='store'||t==='storeGray') add({k:'block',v:t,x:r1(c.x),y:r1(c.y),text:'매장명',en:''});
   else if(t==='facility'||t==='room') add({k:'block',v:t,x:r1(c.x-48),y:r1(c.y-16),w:96,h:32,text:t==='room'?'운영시설':'시설명',en:''});
   else if(t==='text') add({k:'text',x:r1(c.x),y:r1(c.y),text:'맞 이 방',en:'Waiting Area',fs:18,c:C.n400,ls:'0.3em'});
+  else if(t==='freeText') add({k:'text',x:r1(c.x),y:r1(c.y),text:'글자',en:'',fs:14,c:C.n600});
   else add({k:'you',x:r1(c.x),y:r1(c.y)});};
 $('list').onclick=ev=>{const li=ev.target.closest('[data-id]'); if(!li) return; if(ev.shiftKey){sel.has(li.dataset.id)?sel.delete(li.dataset.id):sel.add(li.dataset.id);} else sel=new Set([li.dataset.id]); renderSel(); renderList(); renderInsp();};
 
