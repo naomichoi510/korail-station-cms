@@ -145,7 +145,7 @@ export function FloorModal({
             <div className="form-row">
               <Field label="층 번호" required width={80}>
                 {/* TODO(spec): Figma 예시는 "B1"이지만 기존 기능(addFloorWithMap)은 1 이상의 정수만 받음 */}
-                <Input name="floorNumber" type="number" min={1} step={1} required placeholder="1" aria-label="층 번호" defaultValue={initial?.floorNumber} />
+                <Input name="floorNumber" type="number" min={1} step={1} required placeholder="1" aria-label="층 번호" defaultValue={initial?.floorNumber} readOnly={mode === 'edit'} title={mode === 'edit' ? '층 번호는 층 ID와 묶여 있어 바꿀 수 없어요' : undefined} />
               </Field>
               <Field label="이름 (한국어)" required>
                 <Input name="nameKo" required placeholder="예: 지하 1층" aria-label="이름 한국어" defaultValue={initial?.nameKo} />

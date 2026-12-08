@@ -24,7 +24,8 @@ import { initialWorkspaces } from '../../workspace/workspaces';
 import { useAssetUrls } from '../../workspace/useAssetUrls';
 import { testAssetUrl } from '../../../data/testStation';
 import type { StationWorkspace } from '../../../domain/editor/state';
-import { addFloorWithMap, setFloorScale } from '../../../domain/editor/commands';
+import { addFloorWithMap, deleteEdge, deleteNode, setFloorScale } from '../../../domain/editor/commands';
+import { deleteFloor, renameFloor, replaceFloorMap } from '../../../domain/editor/floors';
 import { useObjectUrl } from '../../workspace/useObjectUrl';
 import djn3f from '../../../data/stations/djn-3f.svg?raw';
 import testFloor from '../../../../contract/v1.1/assets/TEST-A001.svg?raw';
@@ -639,16 +640,27 @@ function Preview() {
                 setFloorModal(null);
                 return null;
               }
-              // 수정·교체: 기존 기능으로 되는 건 축척(setFloorScale)뿐. 번호·이름 변경, 지도 교체, 평면도 저장은 기능이 없어 막음 (TODO(domain))
+              // 수정·교체: 층 이름(renameFloor) · 축척(setFloorScale) · 지도 교체(replaceFloorMap). 평면도는 계약에 자리가 없어 막음
               const cur = floorInitial(floorId)!;
-              if (mode === 'replace-svg') return '지도 SVG 교체는 아직 기존 기능이 없어 저장할 수 없어요. 개발자 확인이 필요해요.';
-              if (mode === 'replace-plan') return '원본 평면도는 아직 저장할 자리가 없어요. 개발자 확인이 필요해요.';
-              if (v.floorNumber !== cur.floorNumber || v.nameKo !== cur.nameKo || v.nameEn !== cur.nameEn || v.map)
-                return '층 번호·이름 변경과 지도 교체는 아직 기존 기능이 없어 저장할 수 없어요. 지금은 축척만 바꿀 수 있어요.';
-              const sc = setFloorScale(routeWs, floorId!, v.scale?.metersPerUnit ?? null, v.scale?.evidence || null);
-              if (!sc.ok) return sc.message;
-              setRouteWs(sc.value);
-              markChanged(`floor:${floorId}:scale`);
+              if (mode === 'replace-plan') return '원본 평면도는 아직 저장할 자리가 없어요(계약 v1.1). 개발자 확인이 필요해요.';
+              let next = routeWs;
+              if (v.map) {
+                const r = replaceFloorMap(next, floorId!, v.map);
+                if (!r.ok) return r.message + (r.references?.length ? ` (${r.references.join(', ')})` : '');
+                next = r.value;
+              }
+              if (mode === 'edit') {
+                if (v.nameKo !== cur.nameKo || v.nameEn !== cur.nameEn) {
+                  const r = renameFloor(next, floorId!, { ko: v.nameKo, en: v.nameEn });
+                  if (!r.ok) return r.message;
+                  next = r.value;
+                }
+                const r = setFloorScale(next, floorId!, v.scale?.metersPerUnit ?? null, v.scale?.evidence || null);
+                if (!r.ok) return r.message;
+                next = r.value;
+              }
+              setRouteWs(next);
+              markChanged(`floor:${floorId}:${mode}`);
               setFloorModal(null);
               return null;
             }
@@ -692,9 +704,29 @@ function Preview() {
           title={`${routeWs.draft.data.floors.find((f) => f.id === routeFloorDelete)?.name.ko ?? ''}과 이 층의 지점 ${routeWs.draft.data.nodes.filter((n) => n.floorId === routeFloorDelete).length}개를 삭제할까요?`}
           onCancel={() => setRouteFloorDelete(null)}
           onConfirm={() => {
+            const id = routeFloorDelete;
             setRouteFloorDelete(null);
-            // TODO(domain): 기존 도메인에 층 삭제 명령이 없어 데이터는 바꾸지 않음 (개발자 확인 필요)
-            say('층 삭제는 아직 기존 기능이 없어 저장하지 않았어요. 개발자 확인이 필요해요.');
+            // 이 층에 닿는 구간(deleteEdge) → 지점(deleteNode) → 층(deleteFloor) 순서로 기존·새 명령만 부름
+            let next = routeWs;
+            const nodeIds = new Set(next.draft.data.nodes.filter((n) => n.floorId === id).map((n) => n.id));
+            // 목적지·QR이 이 층 지점을 쓰고 있으면 아무것도 지우지 않고 알려 줌 (목적지·QR은 이 화면에서 지우지 않음)
+            const d = next.draft.data;
+            const used = [...d.destinations.filter((x) => nodeIds.has(x.nodeId)).map((x) => x.id), ...d.qrLocations.filter((x) => nodeIds.has(x.nodeId)).map((x) => x.id)];
+            if (used.length) return say(`이 층 지점을 쓰는 목적지·QR이 있어 삭제하지 않았어요: ${used.join(', ')}`);
+            for (const e of next.draft.data.edges.filter((x) => nodeIds.has(x.fromNodeId) || nodeIds.has(x.toNodeId))) {
+              const r = deleteEdge(next, e.id);
+              if (r.ok) next = r.value;
+            }
+            for (const nid of nodeIds) {
+              const r = deleteNode(next, nid);
+              if (!r.ok) return say(`${nid}: ${r.message}`);
+              next = r.value;
+            }
+            const r = deleteFloor(next, id);
+            if (!r.ok) return say(r.message);
+            setRouteWs(r.value);
+            if (routeFloor === id) setRouteFloor(r.value.draft.data.floors[0]?.id ?? '');
+            markChanged(`floor:${id}:delete`);
           }}
         />
       )}

@@ -91,3 +91,11 @@ v1.1에 없는 값(시설 운영 시간·휴무·상태·사진·웹 노출, 교
 - 층 메뉴의 `층 정보 수정` · `지도 SVG 교체` · `평면도 교체`도 층 추가와 같은 딤 + 모달(`FloorModal`의 `mode`)로 엶. 수정은 지금 값을 채우고, 교체는 해당 파일 칸만 보여 줌.
   - 기존 기능으로 저장되는 건 축척(`setFloorScale`)뿐. 층 번호·이름 변경, 지도 SVG 교체, 평면도 저장은 도메인 기능이 없어 저장을 막고 안내함(TODO(domain), 보고서).
 - 길안내 편집의 `층 삭제`도 딤 확인 창을 띄움. 도메인에 층 삭제 명령이 없어 확인 후 안내만 함(TODO(domain)).
+
+### 층 기능 화면 연결 (PR #8 `domain/floor-commands`를 이 브랜치에 병합)
+- 사용자 결정으로 새 도메인 명령 `renameFloor` · `replaceFloorMap` · `deleteFloor`를 별도 PR #8로 만들고, 이 브랜치에 병합해 화면에 연결함.
+- 층 정보 수정: 이름은 `renameFloor`, 축척은 `setFloorScale`, 지도를 새로 고르면 `replaceFloorMap`. 층 번호는 층 ID와 묶여 있어 수정 창에서 읽기 전용.
+- 지도 SVG 교체: `replaceFloorMap`. 새 지도 범위 밖에 지점이 있으면 막고 해당 ID를 안내함.
+- 평면도 교체: 계약 v1.1에 저장 자리가 없어 계속 막음(TODO).
+- 층 삭제: 이 층에 닿는 구간 `deleteEdge` → 지점 `deleteNode` → `deleteFloor`. 목적지·QR이 이 층 지점을 쓰면 아무것도 지우지 않고 해당 ID를 안내함.
+- typecheck · lint · 단위 109(기존 101 + 새 8) · E2E 8 · build 통과. 미리보기 `관리자화면-6차-미리보기-v5.html`.
