@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { AdminShell, type AdminMenu } from '../AdminShell';
 import { FacilitiesScreen } from '../screens/FacilitiesScreen';
 import { TransportScreen, type TransportType } from '../screens/TransportScreen';
+import { createStation } from '../../../domain/editor/commands';
 import { HomeScreen, type FacilityStatusRow } from '../screens/HomeScreen';
 import { formatDays } from '../components/Dropdown';
 import type { ItemStatus } from '../data/itemRow';
@@ -113,6 +114,15 @@ const move = <T extends { id: string }>(list: T[], ids: string[]) => ids.map((id
 function Preview() {
   const [menu, setMenu] = useState<AdminMenu>('home');
   const [stationId, setStationId] = useState('DJN');
+  const [stations, setStations] = useState([
+    { id: 'DJN', name: '대전역' },
+    { id: 'TEST', name: 'TEST 역' },
+  ]);
+  const [opInfo, setOpInfo] = useState([
+    { label: '운영시간', value: '04:30 - 다음날 01:30' },
+    { label: '맞이방 개방', value: '04:30 - 다음날 01:30' },
+    { label: '매표 창구', value: '05:00 - 24:00' },
+  ]);
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<AdminMenu>>(new Set(['exits', 'facilities']));
   const [cats, setCats] = useState(INITIAL_CATS);
@@ -252,19 +262,26 @@ function Preview() {
     >
       {menu === 'home' && !notice ? (
         <HomeScreen
-          stations={[
-            { id: 'DJN', name: '대전역' },
-            { id: 'TEST', name: 'TEST 역' },
-          ]}
+          stations={stations}
           stationId={stationId}
           onStationChange={setStationId}
-          onShortcut={(to) => setNotice(to === 'map' ? '지도 편집(층 목록 → 지도 편집)은 다음 단계에서 연결해요.' : to === 'route' ? '길안내 편집은 마지막 단계에서 연결해요.' : '경로 미리보기는 기존 TEST 역 시험 경로 화면으로 연결할 예정이에요.')}
-          operatingInfo={[
-            { label: '운영시간', value: '04:30 - 다음날 01:30' },
-            { label: '맞이방 개방', value: '04:30 - 다음날 01:30' },
-            { label: '매표 창구', value: '05:00 - 24:00' },
-          ]}
-          onEditOperatingInfo={() => setNotice('역 운영 정보 수정 화면은 아직 디자인이 없어요(명세 미정).')}
+          onCreateStation={(id, ko, en) => {
+            // 앱과 같은 규칙: 기존 createStation으로 검사 (미리보기에서는 목록에만 추가)
+            if (stations.some((st) => st.id === id)) return `${id} 역이 이미 있어요.`;
+            const r = createStation(id, { ko, en });
+            if (!r.ok) return r.message;
+            setStations([...stations, { id, name: ko || id }]);
+            setStationId(id);
+            markChanged(`station:${id}`);
+            return null;
+          }}
+          onShortcut={(to) => setNotice(to === 'map' ? '지도 편집(층 목록 → 지도 편집)은 다음 단계에서 연결해요.' : to === 'route' ? '길안내 편집은 마지막 단계에서 연결해요.' : '경로 미리보기는 경로 엔진이 완성된 뒤 연결해요.')}
+          operatingInfo={opInfo}
+          onOperatingInfoChange={(values) => {
+            const next = opInfo.map((o, i) => ({ ...o, value: values[i] ?? o.value }));
+            if (next.some((o, i) => o.value !== opInfo[i]!.value)) markChanged('station:operatingInfo');
+            setOpInfo(next);
+          }}
           facilities={facilityRows}
           onOpenFacility={(categoryId, rowId) => {
             setCatId(categoryId);

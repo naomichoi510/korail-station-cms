@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { asciiCompare } from '../../../lib/ascii';
-import { SearchField } from './Controls';
+import { Input, SearchField } from './Controls';
+import { Button } from './Button';
+import { IconPlus14 } from '../icons';
 
 export interface DropdownOption {
   id: string;
@@ -84,6 +86,78 @@ export function SimpleDropdown({ options, selectedId, onSelect }: { options: Dro
           <DropdownItem key={o.id} option={o} selected={o.id === selectedId} showCheckbox={false} onPick={() => onSelect(o.id)} />
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * 기본정보 역 선택 드롭다운 — 검색칸 + 역 목록 + 맨 아래 `+ 역 추가`.
+ * 역 추가는 기존 기능 createStation(역 ID, 이름 한국어·영어)을 그대로 쓰므로 같은 세 칸을 받습니다.
+ * TODO(spec): 역 추가 입력 모양은 Figma에 없어 드롭다운 안에 간단히 둠.
+ */
+export function StationDropdown({
+  stations,
+  selectedId,
+  onSelect,
+  onCreate,
+}: {
+  stations: DropdownOption[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+  /** 실패하면 안내 문구를 돌려줌 */
+  onCreate: (id: string, nameKo: string, nameEn: string) => string | null;
+}) {
+  const [q, setQ] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const k = q.trim().toLowerCase();
+  const shown = k ? stations.filter((o) => o.title.toLowerCase().includes(k) || o.id.toLowerCase().includes(k)) : stations;
+  return (
+    <div className="dropdown dropdown--station" onMouseDown={(e) => e.stopPropagation()}>
+      <SearchField size="s" placeholder="역 이름 · ID 검색" aria-label="역 이름 · ID 검색" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!adding} />
+      <ul className="dropdown__list" role="listbox" aria-label="역 목록">
+        {shown.map((o) => (
+          <DropdownItem key={o.id} option={o} selected={o.id === selectedId} showCheckbox={false} onPick={() => onSelect(o.id)} />
+        ))}
+        {shown.length === 0 && <li className="dropdown__empty">찾는 역이 없어요</li>}
+      </ul>
+      <div className="dropdown__footer">
+        {adding ? (
+          <form
+            className="station-add"
+            aria-label="역 추가"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const problem = onCreate(String(fd.get('id') ?? '').trim(), String(fd.get('ko') ?? '').trim(), String(fd.get('en') ?? '').trim());
+              setError(problem);
+              if (!problem) setAdding(false);
+            }}
+          >
+            <Input size="s" name="ko" placeholder="역 이름 (예: 대전역)" aria-label="역 이름 한국어" required autoFocus />
+            <Input size="s" name="en" placeholder="English (예: Daejeon)" aria-label="역 이름 영어" lang="en" />
+            <Input size="s" name="id" placeholder="역 ID 영문 대문자 (예: DJN)" aria-label="역 ID" required pattern="[A-Z][A-Z0-9]{0,15}" />
+            {error && (
+              <p className="station-add__error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="station-add__actions">
+              <Button variant="secondary" size="s" onClick={() => (setAdding(false), setError(null))}>
+                취소
+              </Button>
+              <Button variant="primary" size="s" htmlType="submit">
+                추가
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <button type="button" className="category-add t-label-12-medium" onClick={() => setAdding(true)}>
+            <IconPlus14 />
+            역 추가
+          </button>
+        )}
+      </div>
     </div>
   );
 }

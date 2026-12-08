@@ -15,6 +15,6 @@ export function Button({ variant = 'primary', size = 'm', htmlType = 'button', c
 }
 
 /** Figma `Link Button` — 툴바의 `+ 추가` · `– 삭제`, 출입구 섹션의 `수정` */
-export function LinkButton({ tone = 'primary', className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'danger' }) {
-  return <button type="button" className={`link-button${tone === 'danger' ? ' link-button--danger' : ''}${className ? ` ${className}` : ''}`} {...rest} />;
+export function LinkButton({ tone = 'primary', className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'danger' | 'neutral' }) {
+  return <button type="button" className={`link-button${tone === 'primary' ? '' : ` link-button--${tone}`}${className ? ` ${className}` : ''}`} {...rest} />;
 }

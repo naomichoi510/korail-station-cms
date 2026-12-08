@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { LinkButton } from '../components/Button';
 import { FilterChip, StatusBadge } from '../components/Controls';
-import { SimpleDropdown } from '../components/Dropdown';
+import { StationDropdown } from '../components/Dropdown';
 import { InfoCard, Module, ModuleBar } from '../components/Module';
 import { Pagination, TableCell, TableCellField, TableEmpty, TableRow } from '../components/Table';
 import { ITEM_STATUS_LABEL, type ItemStatus } from '../data/itemRow';
-import { IconChevronRight14, IconChevronRight16, IconEye22, IconLayers22, IconRoute22, IconStar, IconStationChevron } from '../icons';
+import { IconChevronRight16, IconEye22, IconLayers22, IconRoute22, IconStar, IconStationChevron } from '../icons';
 
 export type HomeShortcut = 'map' | 'route' | 'preview';
 
@@ -24,10 +24,13 @@ export interface HomeScreenProps {
   stations: { id: string; name: string }[];
   stationId: string;
   onStationChange: (id: string) => void;
+  /** 역 추가 — 기존 createStation 규칙(역 ID 영문 대문자). 실패하면 안내 문구 */
+  onCreateStation: (id: string, nameKo: string, nameEn: string) => string | null;
   onShortcut: (to: HomeShortcut) => void;
   /** 역 운영 정보 타일 3개: 운영시간 · 맞이방 개방 · 매표 창구 */
   operatingInfo: { label: string; value: string }[];
-  onEditOperatingInfo?: () => void;
+  /** `수정` → 타일 안 글자를 바로 고친 뒤 `완료`로 반영 */
+  onOperatingInfoChange: (values: string[]) => void;
   facilities: FacilityStatusRow[];
   /** 행 클릭 → 그 시설이 있는 편의시설 분류 화면(행 강조) */
   onOpenFacility: (categoryId: string, rowId: string) => void;
@@ -44,6 +47,11 @@ export function HomeScreen(p: HomeScreenProps) {
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [page, setPage] = useState(1);
   const stationRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const commitInfo = () => {
+    if (draft) p.onOperatingInfoChange(draft.map((v) => v.trim()));
+    setDraft(null);
+  };
   const station = p.stations.find((s) => s.id === p.stationId);
 
   useEffect(() => {
@@ -72,13 +80,21 @@ export function HomeScreen(p: HomeScreenProps) {
             <IconStationChevron className="station-select__chevron" />
           </button>
           {stationOpen && (
-            <SimpleDropdown
-              options={p.stations.map((s) => ({ id: s.id, title: s.name, meta: s.id }))}
+            <StationDropdown
+              stations={p.stations.map((s) => ({ id: s.id, title: s.name, meta: s.id }))}
               selectedId={p.stationId}
               onSelect={(id) => {
                 setStationOpen(false);
                 setPage(1);
                 p.onStationChange(id);
+              }}
+              onCreate={(id, ko, en) => {
+                const problem = p.onCreateStation(id, ko, en);
+                if (!problem) {
+                  setStationOpen(false);
+                  setPage(1);
+                }
+                return problem;
               }}
             />
           )}
@@ -86,25 +102,41 @@ export function HomeScreen(p: HomeScreenProps) {
         <ModuleBar>
           <Module icon={<IconLayers22 />} title="지도 편집" description="층별 평면도와 시설 위치 편집" onClick={() => p.onShortcut('map')} />
           <Module icon={<IconRoute22 />} title="길안내" description="출발지–목적지 안내 경로 설정" onClick={() => p.onShortcut('route')} />
-          {/* TODO(spec): 경로 미리보기를 새 탭으로 열지 모달로 열지 미정 — 지금은 기존 미리보기 화면으로 이동 */}
-          <Module icon={<IconEye22 />} title="경로 미리보기" description="이용자 화면 기준으로 경로 확인" onClick={() => p.onShortcut('preview')} />
+          {/* TODO(stage): 경로 미리보기는 공통 경로 엔진이 나온 뒤 연결 (사용자 결정). 지금은 눌러도 이동하지 않음 */}
+          <Module icon={<IconEye22 />} title="경로 미리보기" description="이용자 화면 기준으로 경로 확인" disabled disabledHint="경로 엔진이 완성되면 열려요" onClick={() => p.onShortcut('preview')} />
         </ModuleBar>
       </div>
 
       <div className="home-section">
         <div className="home-section__head home-section__head--indent">
           <h2 className="home-section__title t-heading-24-bold">역 운영 정보</h2>
-          {/* TODO(spec): '수정' 누른 뒤 수정 화면이 아직 디자인되지 않음 */}
-          {p.onEditOperatingInfo && (
-            <LinkButton className="link-button--chevron" onClick={p.onEditOperatingInfo}>
-              수정
-              <IconChevronRight14 />
-            </LinkButton>
+          {/* 사용자 결정: '수정' 옆 아이콘 없이, 누르면 타일 안 시간 글자를 바로 고침 (Figma 수정 화면 없음) */}
+          {draft ? (
+            <>
+              <LinkButton tone="neutral" onClick={() => setDraft(null)}>
+                취소
+              </LinkButton>
+              <LinkButton onClick={commitInfo}>완료</LinkButton>
+            </>
+          ) : (
+            <LinkButton onClick={() => setDraft(p.operatingInfo.map((i) => i.value))}>수정</LinkButton>
           )}
         </div>
         <div className="info-card-row">
-          {p.operatingInfo.map((i) => (
-            <InfoCard key={i.label} label={i.label} value={i.value} />
+          {p.operatingInfo.map((i, n) => (
+            <InfoCard
+              key={i.label}
+              label={i.label}
+              value={i.value}
+              {...(draft
+                ? {
+                    editValue: draft[n] ?? '',
+                    autoFocus: n === 0,
+                    onEditChange: (v: string) => setDraft(draft.map((d, j) => (j === n ? v : d))),
+                    onEditKey: (key: string) => (key === 'Enter' ? commitInfo() : key === 'Escape' ? setDraft(null) : undefined),
+                  }
+                : {})}
+            />
           ))}
         </div>
       </div>

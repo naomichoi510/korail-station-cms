@@ -11,9 +11,9 @@ export function ModuleBar({ children }: { children: ReactNode }) {
 }
 
 /** Figma `Module` — 아이콘 타일 + 제목 + 설명 + → (State Default·Pressed). 카드 전체가 클릭 영역 */
-export function Module({ icon, title, description, pressed = false, onClick }: { icon: ReactNode; title: string; description: string; pressed?: boolean; onClick: () => void }) {
+export function Module({ icon, title, description, pressed = false, disabled = false, disabledHint, onClick }: { icon: ReactNode; title: string; description: string; pressed?: boolean; disabled?: boolean; disabledHint?: string; onClick: () => void }) {
   return (
-    <button type="button" className={`module${pressed ? ' module--pressed' : ''}`} onClick={onClick}>
+    <button type="button" className={`module${pressed ? ' module--pressed' : ''}${disabled ? ' module--disabled' : ''}`} aria-disabled={disabled || undefined} title={disabled ? disabledHint : undefined} onClick={disabled ? undefined : onClick}>
       <span className="module__tile">{icon}</span>
       <span className="module__texts">
         <span className="module__title t-title-16-bold">{title}</span>
@@ -25,13 +25,43 @@ export function Module({ icon, title, description, pressed = false, onClick }: {
 }
 
 /** Figma `Info Card` — 회색 타일: 아이콘 + 항목 이름(Body/14 Medium) + 값(Title/16 SemiBold) */
-export function InfoCard({ label, value, icon = <IconClock20 /> }: { label: string; value: string; icon?: ReactNode }) {
+export function InfoCard({
+  label,
+  value,
+  icon = <IconClock20 />,
+  editValue,
+  autoFocus = false,
+  onEditChange,
+  onEditKey,
+}: {
+  label: string;
+  value: string;
+  icon?: ReactNode;
+  /** 있으면 값 자리에 입력칸 (역 운영 정보 `수정` 중) */
+  editValue?: string;
+  autoFocus?: boolean;
+  onEditChange?: (v: string) => void;
+  onEditKey?: (key: string) => void;
+}) {
+  const editing = editValue !== undefined;
   return (
-    <div className="info-card">
+    <div className={`info-card${editing ? ' info-card--editing' : ''}`}>
       <span className="info-card__icon">{icon}</span>
       <div className="info-card__texts">
         <p className="info-card__label t-body-14-medium">{label}</p>
-        <p className={`info-card__value t-title-16-semibold${value ? '' : ' info-card__value--empty'}`}>{value || '—'}</p>
+        {editing ? (
+          <input
+            className="info-card__input t-title-16-semibold"
+            aria-label={label}
+            value={editValue}
+            placeholder="예: 05:00 - 24:00"
+            autoFocus={autoFocus}
+            onChange={(e) => onEditChange?.(e.target.value)}
+            onKeyDown={(e) => onEditKey?.(e.key)}
+          />
+        ) : (
+          <p className={`info-card__value t-title-16-semibold${value ? '' : ' info-card__value--empty'}`}>{value || '—'}</p>
+        )}
       </div>
     </div>
   );
