@@ -82,3 +82,9 @@ v1.1에 없는 값(시설 운영 시간·휴무·상태·사진·웹 노출, 교
 | `npx playwright test` | 8개 통과 |
 | `npm run build` | 통과 |
 | `npm run verify:contract` | 통과 (계약 패키지 변경 없음) |
+
+### 6단계 후속 (사용자 요청)
+- 길 잇기에서 단방향/양방향 선택(기본 양방향). 구간 기본 탭에 `방향` 추가: 양방향 = 기존 `addEdge`로 반대 구간 생성, 단방향 = 기존 `deleteEdge`로 반대 구간 삭제. 양방향 두 줄 간격을 넓힘.
+- 로고를 누르면 기본정보로 이동(`TopBar`/`AdminShell`에 선택 속성 `onHome`).
+- 길안내 편집의 `층 추가`도 딤 처리된 층 추가 창을 띄우고 기존 `addFloorWithMap`(+ `setFloorScale`)로 추가.
+- typecheck · lint · 단위 101 · E2E 8 · build 통과.
