@@ -16,19 +16,25 @@ export function FloorRows({
   onSelect,
   onAdd,
   onMenu,
+  workspace = false,
 }: {
   floors: { id: string; name: string }[];
   selectedId: string;
+  workspace?: boolean;
   onSelect: (id: string) => void;
   onAdd: () => void;
   onMenu: (id: string, action: FloorMenuAction) => void;
 }) {
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number; trigger: HTMLButtonElement } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menu) return;
     const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(null);
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== 'Escape') return;
+        menu.trigger.focus();
+      } else if (menuRef.current?.contains(e.target as Node)) return;
+      setMenu(null);
     };
     window.addEventListener('pointerdown', close);
     window.addEventListener('keydown', close);
@@ -46,32 +52,21 @@ export function FloorRows({
           <IconPlus14 />층 추가
         </button>
       </div>
-      <div role="listbox" aria-label="층 목록">
+      <div className="floor-rows__list" role="group" aria-label="층 목록">
         {floors.map((f) => (
-          <div
-            key={f.id}
-            role="option"
-            tabIndex={0}
-            aria-selected={f.id === selectedId}
-            className={f.id === selectedId ? 'floor-row is-selected' : 'floor-row'}
-            onClick={() => onSelect(f.id)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onSelect(f.id);
-              }
-            }}
-          >
-            <span className="floor-row__name">{f.name}</span>
-            <span className="floor-row__code t-label-12-regular">{f.id}</span>
+          <div key={f.id} className={f.id === selectedId ? 'floor-row is-selected' : 'floor-row'}>
+            <button className="floor-row__select" type="button" aria-pressed={f.id === selectedId} onClick={() => onSelect(f.id)}>
+              <span className="floor-row__name">{f.name}</span>
+              <span className="floor-row__code t-label-12-regular">{f.id}</span>
+            </button>
             <button
               type="button"
               className="floor-row__kebab"
-              aria-label={`${f.name} 메뉴`}
+              aria-label={`${f.name} 메뉴`} aria-haspopup="menu" aria-expanded={menu?.id === f.id}
               onClick={(e) => {
-                e.stopPropagation();
                 const r = e.currentTarget.getBoundingClientRect();
-                setMenu({ id: f.id, x: r.right + 6, y: r.top });
+                setMenu(menu?.id === f.id ? null : { id: f.id, x: r.right + 6,
+                  y: Math.min(r.top, window.innerHeight - (workspace ? 125 : 160)), trigger: e.currentTarget });
               }}
             >
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -85,13 +80,14 @@ export function FloorRows({
       </div>
       {menu && (
         <div ref={menuRef} className="menu menu--context" role="menu" style={{ left: menu.x, top: menu.y }}>
-          {MENU.map((m) => (
+          {MENU.filter(m => !workspace || m.action !== 'replace-plan').map((m) => (
             <button
               key={m.action}
               type="button"
               role="menuitem"
               className={m.danger ? 'menu-item menu-item--danger' : 'menu-item'}
               onClick={() => {
+                menu.trigger.focus();
                 setMenu(null);
                 onMenu(menu.id, m.action);
               }}

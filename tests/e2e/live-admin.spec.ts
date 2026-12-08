@@ -28,12 +28,12 @@ async function createStation(page: Page, id: string) {
 
 async function addFloor(page: Page, number: number) {
   await page.getByRole('button', { name: '층 추가', exact: true }).click();
-  const form = page.getByRole('form', { name: '층 추가' });
+  const form = page.getByRole('dialog', { name: '층 추가' });
   await form.getByLabel('층 번호').fill(String(number));
-  await form.getByLabel('이름(한국어)').fill(`합성 ${number}층`);
-  await form.getByLabel('이름(영어)').fill(`Synthetic floor ${number}`);
-  await form.getByLabel('평면도 SVG').setInputFiles(safeMap);
-  await form.getByRole('button', { name: '추가', exact: true }).click();
+  await form.getByLabel('이름 한국어').fill(`합성 ${number}층`);
+  await form.getByLabel('이름 영어').fill(`Synthetic floor ${number}`);
+  await form.getByLabel('지도 SVG 파일').setInputFiles(safeMap);
+  await form.getByRole('button', { name: '층 추가', exact: true }).click();
   await expect(form).toHaveCount(0);
 }
 
@@ -86,7 +86,7 @@ test('관리자 메뉴와 역 편집 글자가 배경에 묻히지 않고 키보
   await page.setViewportSize({ width: 1100, height: 768 });
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: '관리자 화면' });
-  await expect(nav.getByRole('button')).toHaveCount(6);
+  await expect(nav.getByRole('button')).toHaveCount(9);
   await expect(nav.getByRole('button', { name: '기본정보', exact: true })).toHaveAttribute('aria-current', 'page');
   for (const button of await nav.getByRole('button').all()) {
     await expect(button).toBeInViewport();
@@ -121,27 +121,36 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   await addFloor(page, 1);
   await addFloor(page, 2);
   await addFloor(page, 3);
-  await page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: '층 삭제', exact: true }).click();
-  await expect(page.getByRole('article', { name: '합성 3층 층' })).toHaveCount(0);
-  await page.getByRole('article', { name: '합성 1층 층' }).getByRole('button', { name: '지도 편집' }).click();
-  await page.getByRole('form', { name: '층 이름 수정' }).getByLabel('층 이름 한국어').fill('합성 출발층');
-  await page.getByRole('button', { name: '층 이름 적용' }).click();
-  await expect(page.getByRole('article', { name: '합성 출발층 층' })).toBeVisible();
+  const thirdFloor = page.getByRole('article', { name: '합성 3층 층' });
+  await thirdFloor.getByLabel('합성 3층 층 관리').click();
+  page.once('dialog', dialog => dialog.accept());
+  await thirdFloor.getByRole('button', { name: '층 삭제', exact: true }).click();
+  await expect(thirdFloor).toHaveCount(0);
+  const firstFloor = page.getByRole('article', { name: '합성 1층 층' });
+  await firstFloor.getByLabel('합성 1층 층 관리').click();
+  await firstFloor.getByRole('button', { name: '층 정보 수정' }).click();
+  const info = page.getByRole('dialog', { name: '층 정보 수정' });
+  await info.getByLabel('이름 한국어').fill('합성 출발층');
+  await info.getByLabel('지도 1단위 = ? m').fill('0.25');
+  await info.getByLabel('축척 근거').fill('합성 검증 근거');
+  await info.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(info).toHaveCount(0);
 
-  const replacement = page.getByRole('form', { name: '평면도 교체' });
-  await replacement.locator('input').setInputFiles(unsafeMap);
-  await replacement.getByRole('button', { name: '평면도 교체', exact: true }).click();
+  const updatedFloor = page.getByRole('article', { name: '합성 출발층 층' });
+  await expect(updatedFloor.getByText('1단위 = 0.25 m')).toBeVisible();
+  await updatedFloor.getByRole('button', { name: '지도 편집' }).click();
+  await expect(page.getByRole('application', { name: /^층 평면도/ })).toBeVisible();
+  await page.getByRole('button', { name: '합성 출발층 메뉴' }).click();
+  await page.getByRole('menuitem', { name: '지도 SVG 교체' }).click();
+  const replacement = page.getByRole('dialog', { name: '지도 SVG 교체' });
+  await replacement.getByLabel('지도 SVG 파일').setInputFiles(unsafeMap);
   await expect(replacement.getByRole('alert')).toContainText('style');
-  await replacement.locator('input').setInputFiles({ ...safeMap, buffer: Buffer.from(svg.toString().replace('#eee', '#ddd')) });
-  await replacement.getByRole('button', { name: '평면도 교체', exact: true }).click();
-  await expect(replacement.getByRole('alert')).toHaveCount(0);
-  await expect(page.locator('.live-floor-picture')).toBeVisible();
-  await page.getByRole('form', { name: '축척' }).getByLabel('지도 1단위 = ? m').fill('0.25');
-  await page.getByRole('form', { name: '축척' }).getByLabel('축척 근거').fill('합성 검증 근거');
-  await page.getByRole('button', { name: '축척 저장' }).click();
-
-  await panel(page, '길안내 편집').click();
+  await expect(replacement.getByRole('button', { name: '교체', exact: true })).toBeDisabled();
+  await replacement.getByLabel('지도 SVG 파일').setInputFiles({ ...safeMap, buffer: Buffer.from(svg.toString().replace('#eee', '#ddd')) });
+  await replacement.getByRole('button', { name: '교체', exact: true }).click();
+  await expect(replacement).toHaveCount(0);
+  await expect(page.locator('img.route-map__image')).toBeVisible();
+  await page.getByRole('button', { name: '길안내 편집' }).click();
   await addNode(page, 'QR', 0.25);
   await commitText(page.getByLabel('이름 한국어', { exact: true }), '합성 출발점');
   await commitText(page.getByLabel('이름 영어', { exact: true }), 'Synthetic start');
@@ -172,10 +181,10 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   })) await commitText(inspector.getByLabel(name, { exact: true }), value);
   await expect(inspector).not.toContainText('미입력');
 
-  await page.getByRole('listbox', { name: '층 목록' }).getByRole('option', { name: /합성 2층/ }).click();
+  await page.getByRole('group', { name: '층 목록' }).getByRole('button', { name: '합성 2층 SYNQA-F002', exact: true }).click();
   await addNode(page, '이동수단', 0.65);
   await page.getByLabel('목적지', { exact: true }).check();
-  await page.getByRole('listbox', { name: '층 목록' }).getByRole('option', { name: /합성 출발층/ }).click();
+  await page.getByRole('group', { name: '층 목록' }).getByRole('button', { name: '합성 출발층 SYNQA-F001', exact: true }).click();
   await page.locator('[data-node-id="SYNQA-N002"]').click();
   await expect(page.getByRole('button', { name: '이 방향 연결' })).toBeDisabled();
   await page.getByLabel('연결할 다른 층 이동수단').selectOption('SYNQA-N003');
@@ -188,6 +197,7 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   await distance.getByLabel('실측 근거').fill('합성 층간 근거');
   await distance.getByRole('button', { name: '거리 적용' }).click();
 
+  await page.getByRole('button', { name: '기본정보로 가기' }).click();
   await panel(page, 'QR·목적지·메뉴').click();
   const qrForm = page.getByRole('form', { name: '새 QR' });
   for (const id of ['SYN-A', 'SYN-B', 'SYN-A']) {

@@ -17,7 +17,12 @@ export function TableToolbar({ left, actions }: { left: ReactNode; actions: Reac
 export function TableRow({ header = false, compact = false, highlight = false, variant, children, onClick, label }: { header?: boolean; compact?: boolean; highlight?: boolean; variant?: 'store'; children: ReactNode; onClick?: () => void; label?: string }) {
   const cls = `table-row ${header ? 'table-row--header' : 'table-row--default'}${compact ? ' table-row--compact' : ''}${highlight ? ' table-row--highlight' : ''}${variant ? ` table-row--${variant}` : ''}`;
   return (
-    <div className={cls} role="row" aria-label={label} onClick={onClick} style={onClick ? { cursor: 'pointer' } : undefined}>
+    <div className={cls} role="row" aria-label={label} onClick={onClick} tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? event => {
+        if (event.currentTarget !== event.target || (event.key !== 'Enter' && event.key !== ' ')) return;
+        event.preventDefault();
+        onClick();
+      } : undefined} style={onClick ? { cursor: 'pointer' } : undefined}>
       {children}
     </div>
   );

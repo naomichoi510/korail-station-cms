@@ -173,7 +173,8 @@ export function HomeScreen(p: HomeScreenProps) {
             <TableCell kind="fill" header />
           </TableRow>
           {pageRows.length === 0 && (
-            <TableEmpty icon={<IconStar width={22} height={22} />} title={p.facilities.length === 0 ? '아직 등록된 시설이 없어요' : '운영 중인 시설이 없어요'} description="편의시설 분류에서 시설을 넣어보세요" />
+            <TableEmpty icon={<IconStar width={22} height={22} />} title={p.facilities.length === 0 ? '아직 등록된 시설이 없어요' : '운영 중으로 표시된 시설이 없어요'}
+              description={p.facilities.length === 0 ? '편의시설 분류에서 시설을 넣어보세요' : '운영 상태 미등록 시설은 전체에서 볼 수 있어요.'} />
           )}
           {pageRows.map((r) => (
             <TableRow key={`${r.categoryId}:${r.id}`} variant="store" label={`${r.name || '이름 없음'} — 편의시설 화면에서 보기`} onClick={() => p.onOpenFacility(r.categoryId, r.id)}>

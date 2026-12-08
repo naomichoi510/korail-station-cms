@@ -1,5 +1,6 @@
 import { Button } from '../components/Button';
 import { PageTitle } from '../components/Navigation';
+import type { FloorAction } from '../LiveFloors';
 import { IconPlus14 } from '../icons';
 
 /** 층 카드 한 장에 보여 줄 값 (Figma `Floor Card`: Floor · Code · SVG File · Source File · Scale) */
@@ -16,7 +17,7 @@ export interface FloorCardView {
 }
 
 /** 지도 편집기 > 층 목록 (Figma 558:8018) */
-export function FloorListScreen({ floors, onOpen, onAdd }: { floors: FloorCardView[]; onOpen: (floorId: string) => void; onAdd: () => void }) {
+export function FloorListScreen({ floors, onOpen, onAdd, onManage }: { floors: FloorCardView[]; onOpen: (floorId: string) => void; onAdd: () => void; onManage?: (floorId: string, action: FloorAction) => void }) {
   return (
     <>
       <div className="adm-main-head">
@@ -29,6 +30,18 @@ export function FloorListScreen({ floors, onOpen, onAdd }: { floors: FloorCardVi
               <div className="floor-card__names">
                 <h2 className="t-heading-20-bold">{f.name}</h2>
                 <p className="t-label-12-regular">{f.id}</p>
+                {onManage && <details className="floor-card__menu" onKeyDown={e => {
+                  if (e.key !== 'Escape' || !e.currentTarget.open) return;
+                  e.currentTarget.open = false;
+                  e.currentTarget.querySelector('summary')?.focus();
+                }}>
+                  <summary aria-label={`${f.name} 층 관리`}>⋯</summary>
+                  <div className="floor-card__actions">
+                    <button type="button" onClick={e => selectFloorAction(e.currentTarget, onManage, f.id, 'edit')}>층 정보 수정</button>
+                    <button type="button" onClick={e => selectFloorAction(e.currentTarget, onManage, f.id, 'replace-svg')}>지도 SVG 교체</button>
+                    <button type="button" className="floor-card__danger" onClick={e => selectFloorAction(e.currentTarget, onManage, f.id, 'delete')}>층 삭제</button>
+                  </div>
+                </details>}
               </div>
               {/* Figma `Map Preview` — 올린 지도 SVG를 <img>로 축소해 보여 줌(원문을 DOM에 넣지 않음) */}
               <div className="map-preview">{f.previewUrl && <img src={f.previewUrl} alt={`${f.name} 지도 미리보기`} />}</div>
@@ -62,4 +75,13 @@ export function FloorListScreen({ floors, onOpen, onAdd }: { floors: FloorCardVi
       </div>
     </>
   );
+}
+
+function selectFloorAction(button: HTMLButtonElement, onManage: (id: string, action: FloorAction) => void, id: string, action: FloorAction) {
+  const disclosure = button.closest('details');
+  if (disclosure) {
+    disclosure.open = false;
+    disclosure.querySelector('summary')?.focus();
+  }
+  onManage(id, action);
 }

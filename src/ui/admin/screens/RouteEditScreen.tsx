@@ -16,6 +16,13 @@ import { edgeDone, formatMeters, nodeDone, nodePhotoCount, NODE_TYPES, rolesForT
 import { IconChevronDown14, IconChevronRight14, IconImage16 } from '../icons';
 import type { FloorMenuAction } from './MapEditScreen';
 
+/** Insets match the floating panels in live.css, leaving space for map controls. */
+export function editorInsets(width: number, withInspector: boolean) {
+  if (width < 760) return { left: 0, right: 0, top: 60, bottom: 60 };
+  const panel = Math.max(210, Math.min(width * .2361, 340)) + 20;
+  return { left: panel, right: withInspector ? panel : 20, top: 60, bottom: 60 };
+}
+
 export interface RouteEditScreenProps {
   ws: StationWorkspace;
   /** 기존 도메인 명령이 돌려준 새 작업본 (저장은 바깥의 기존 자동 저장이 맡음) */
@@ -26,6 +33,7 @@ export interface RouteEditScreenProps {
   /** 사진 assetId → URL (기존 useAssetUrls) */
   photoUrls: ReadonlyMap<string, string>;
   onAddFloor: () => void;
+  workspace?: boolean;
   onFloorMenu: (floorId: string, action: FloorMenuAction) => void;
   /** 실패·안내 문구 */
   onNotice: (text: string) => void;
@@ -158,11 +166,11 @@ export function RouteEditScreen(p: RouteEditScreenProps) {
         onMidpointsChange={(id, mids) => apply(setEdgeMidpoints(ws, id, mids))}
         resetKey={floor.id}
         focus={focus}
-        insets={{ left: 380, right: 360, top: 60, bottom: 60 }}
+        insets={width => p.workspace ? editorInsets(width, true) : { left: 380, right: 360, top: 60, bottom: 60 }}
       />
 
       <aside className="route-panel route-panel--explorer" aria-label="지점·구간 목록">
-        <FloorRows floors={data.floors.map((f) => ({ id: f.id, name: f.name.ko }))} selectedId={floor.id} onSelect={changeFloor} onAdd={p.onAddFloor} onMenu={p.onFloorMenu} />
+        <FloorRows workspace={p.workspace ?? false} floors={data.floors.map((f) => ({ id: f.id, name: f.name.ko || f.id }))} selectedId={floor.id} onSelect={changeFloor} onAdd={p.onAddFloor} onMenu={p.onFloorMenu} />
         <div className="route-tabs" role="tablist">
           {(['nodes', 'edges'] as const).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'route-tab is-active' : 'route-tab'} onClick={() => setTab(t)}>

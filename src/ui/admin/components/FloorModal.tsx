@@ -54,8 +54,10 @@ export function FloorModal({
   initial,
   onCancel,
   onSubmit,
+  workspace = false,
 }: {
   mode?: FloorModalMode;
+  workspace?: boolean;
   initial?: FloorModalInitial;
   onCancel: () => void;
   onSubmit: (v: FloorModalSubmit) => string | null;
@@ -64,24 +66,47 @@ export function FloorModal({
   const [source, setSource] = useState<{ name: string; size: number } | null>(null);
   const showInfo = mode === 'add' || mode === 'edit';
   const showSvg = mode !== 'replace-plan';
-  const showPlan = mode !== 'replace-svg';
+  const showPlan = !workspace && mode !== 'replace-svg';
   const t = TITLES[mode];
-  const [problems, setProblems] = useState<string[]>([]);
+  const [problems, setProblems] = useState<readonly string[]>([]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [reading, setReading] = useState(false);
+  const svgRead = useRef(0);
   const svgInput = useRef<HTMLInputElement>(null);
   const srcInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (workspace) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
+  }, [onCancel, workspace]);
+
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  function close() {
+    dialog.current?.close();
+    onCancel();
+  }
 
   const pickSvg = async (file: File | undefined) => {
     if (!file) return;
-    if (!/\.svg$/i.test(file.name)) return setProblems(['확장자가 .svg인 파일만 가져올 수 있습니다.']);
-    const r = await inspectSvgFile(file);
-    if (!r.ok) return setProblems(r.problems);
+    const request = ++svgRead.current;
+    setSvg(null);
     setProblems([]);
+    if (!/\.svg$/i.test(file.name)) {
+      setReading(false);
+      return setProblems(['확장자가 .svg인 파일만 가져올 수 있습니다.']);
+    }
+    setReading(true);
+    const r = await inspectSvgFile(file).catch(() => ({ ok: false, problems: ['평면도 파일을 읽을 수 없습니다.'] }) as const);
+    if (request !== svgRead.current) return;
+    setReading(false);
+    if (!r.ok) return setProblems(r.problems);
     setSvg({
       name: file.name,
       map: {
@@ -95,15 +120,15 @@ export function FloorModal({
     });
   };
 
-  return (
-    <Scrim onClose={onCancel}>
+  const form = (
       <form
         className="modal modal--floor"
-        role="dialog"
-        aria-modal="true"
+        role={workspace ? undefined : 'dialog'}
+        aria-modal={workspace ? undefined : true}
         aria-labelledby="floor-modal-title"
         onSubmit={(e) => {
           e.preventDefault();
+          if (reading) return;
           const fd = new FormData(e.currentTarget);
           const n = showInfo ? Number(fd.get('floorNumber')) : (initial?.floorNumber ?? 0);
           const ko = showInfo ? String(fd.get('nameKo') ?? '').trim() : (initial?.nameKo ?? '');
@@ -125,13 +150,14 @@ export function FloorModal({
             scale: mpuText ? { metersPerUnit: Number(mpuText), evidence } : null,
           });
           if (err) setProblems([err]);
+          else dialog.current?.close();
         }}
       >
         <div className="modal__bar">
           <h2 id="floor-modal-title" className="modal__title t-heading-18-bold">
             {t.title}
           </h2>
-          <button type="button" className="modal__x" aria-label="닫기" onClick={onCancel}>
+          <button type="button" className="modal__x" aria-label="닫기" onClick={close}>
             <IconX16 width={20} height={20} />
           </button>
         </div>
@@ -147,8 +173,8 @@ export function FloorModal({
                 {/* TODO(spec): Figma 예시는 "B1"이지만 기존 기능(addFloorWithMap)은 1 이상의 정수만 받음 */}
                 <Input name="floorNumber" type="number" min={1} step={1} required placeholder="1" aria-label="층 번호" defaultValue={initial?.floorNumber} readOnly={mode === 'edit'} title={mode === 'edit' ? '층 번호는 층 ID와 묶여 있어 바꿀 수 없어요' : undefined} />
               </Field>
-              <Field label="이름 (한국어)" required>
-                <Input name="nameKo" required placeholder="예: 지하 1층" aria-label="이름 한국어" defaultValue={initial?.nameKo} />
+              <Field label="이름 (한국어)" required={!workspace || mode === 'edit'}>
+                <Input name="nameKo" required={!workspace || mode === 'edit'} placeholder="예: 지하 1층" aria-label="이름 한국어" defaultValue={initial?.nameKo} />
               </Field>
               <Field label="이름 (English)">
                 <Input name="nameEn" placeholder="예: B1" aria-label="이름 영어" lang="en" defaultValue={initial?.nameEn} />
@@ -167,11 +193,12 @@ export function FloorModal({
                     : null
               }
               current={mode === 'replace-svg' ? initial?.svgName : undefined}
-              onPick={() => svgInput.current?.click()}
+              {...(workspace && mode === 'edit' ? {} : { onPick: () => svgInput.current?.click() })}
             />
           )}
-          <input ref={svgInput} type="file" accept=".svg,image/svg+xml" hidden aria-label="지도 SVG 파일" onChange={(e) => void pickSvg(e.target.files?.[0])} />
+          <input ref={svgInput} type="file" accept=".svg,image/svg+xml" hidden aria-label="지도 SVG 파일" onChange={(e) => { void pickSvg(e.target.files?.[0]); e.currentTarget.value = ''; }} />
           {/* TODO(contract): 원본 평면도는 v1.1에 자리가 없어 저장되지 않음. Figma는 필수(*) 표시 */}
+          {workspace && showInfo && <p className="modal__note t-body-13-regular">원본 평면도는 별도 보관합니다. 확인한 축척과 근거를 입력하세요.</p>}
           {showPlan && (
             <FileSlot
               title={mode === 'replace-plan' ? '새 원본 평면도' : '원본 평면도'}
@@ -214,14 +241,18 @@ export function FloorModal({
           )}
         </div>
         <div className="modal__actions">
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" onClick={close}>
             취소
           </Button>
-          <Button htmlType="submit">{t.submit}</Button>
+          <Button htmlType="submit" disabled={reading || (workspace && (mode === 'add' || mode === 'replace-svg') && !svg)}>{t.submit}</Button>
         </div>
       </form>
-    </Scrim>
   );
+  return workspace ? (
+    <dialog ref={dialog} className="workspace-floor-dialog" aria-labelledby="floor-modal-title" onCancel={(e) => { e.preventDefault(); close(); }}>
+      {form}
+    </dialog>
+  ) : <Scrim onClose={onCancel}>{form}</Scrim>;
 }
 
 function Field({ label, required = false, width, children }: { label: string; required?: boolean; width?: number; children: ReactNode }) {
@@ -247,7 +278,7 @@ function FileSlot({
   required: boolean;
   file: { name: string; meta: string } | null;
   current?: string | undefined;
-  onPick: () => void;
+  onPick?: () => void;
 }) {
   return (
     <div className="file-slot">
@@ -261,9 +292,9 @@ function FileSlot({
           <p className="t-body-13-semibold">{file ? file.name : '파일을 고르세요'}</p>
           {file && <p className="file-slot__meta t-caption-11-regular">{file.meta}</p>}
         </div>
-        <button type="button" className="link-button" onClick={onPick}>
-          {file ? '교체' : '파일 선택'}
-        </button>
+        {onPick && <button type="button" className="link-button" onClick={onPick}>
+          {file ? '다른 파일 선택' : '파일 선택'}
+        </button>}
       </div>
     </div>
   );

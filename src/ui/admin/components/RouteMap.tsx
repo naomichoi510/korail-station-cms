@@ -25,7 +25,8 @@ export interface RouteMapProps {
   /** 목록에서 고른 지점·구간으로 지도 이동 (값이 바뀔 때마다) */
   focus: { point: Point; key: number } | null;
   /** 지도 위에 떠 있는 패널이 가리는 폭(px). 맞춤·이동 때 이 안쪽을 기준으로 함 */
-  insets?: { left: number; right: number; top: number; bottom: number };
+  insets?: (width: number) => { left: number; right: number; top: number; bottom: number };
+  label?: string;
 }
 
 const ZOOM_STEP = 1.25;
@@ -45,7 +46,7 @@ export function RouteMap(p: RouteMapProps) {
   const [cursor, setCursor] = useState<Point | null>(null);
   const [drag, setDrag] = useState<{ kind: 'node' | 'mid'; id: string; index: number; point: Point } | null>(null);
   const fitted = useRef<string | null>(null);
-  const inset = p.insets ?? { left: 0, right: 0, top: 0, bottom: 0 };
+  const inset = p.insets?.(size?.width ?? 1440) ?? { left: 0, right: 0, top: 0, bottom: 0 };
   // 패널 사이 빈 곳에 맞춤: 기존 fitViewport를 줄인 크기로 부르고 panBy로 옮김
   const fitIn = (s: Size) => {
     const w = Math.max(120, s.width - inset.left - inset.right);
@@ -67,8 +68,9 @@ export function RouteMap(p: RouteMapProps) {
 
   useEffect(() => {
     if (!size || !size.width || !size.height) return;
-    if (fitted.current === resetKey && vp) return;
-    fitted.current = resetKey;
+    const layout = `${resetKey}:${size.width}:${size.height}`;
+    if (fitted.current === layout && vp) return;
+    fitted.current = layout;
     // 화면 크기를 안 뒤에 한 번 맞춤 (MapCanvas와 같은 방식)
 
     setVp(fitIn(size));
@@ -201,7 +203,7 @@ export function RouteMap(p: RouteMapProps) {
         className={`route-map__canvas route-map__canvas--${mode}`}
         tabIndex={0}
         role="application"
-        aria-label="길안내 지도. 휠 또는 +, - 키로 확대·축소, 화살표 키로 이동, 0 키로 맞춤"
+        aria-label={`${p.label ?? '길안내 지도'}. 휠 또는 +, - 키로 확대·축소, 화살표 키로 이동, 0 키로 맞춤`}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

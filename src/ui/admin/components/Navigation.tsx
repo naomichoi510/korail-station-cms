@@ -50,9 +50,9 @@ export function TopBar({ saveLabel, saveError = false, unsavedCount, onSave, onB
 }
 
 /** Figma `Nav Item` */
-export function NavItem({ icon, label, open = false, active = false, expandable = false, onClick }: { icon: ReactNode; label: string; open?: boolean; active?: boolean; expandable?: boolean; onClick: () => void }) {
+export function NavItem({ icon, label, open = false, active = false, expandable = false, disabled = false, onClick }: { icon: ReactNode; label: string; open?: boolean; active?: boolean; expandable?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" className={`nav-item t-body-13-medium${open ? ' nav-item--open' : ''}${active ? ' nav-item--active' : ''}`} aria-expanded={expandable ? open : undefined} aria-current={active ? 'page' : undefined} onClick={onClick}>
+    <button type="button" className={`nav-item t-body-13-medium${open ? ' nav-item--open' : ''}${active ? ' nav-item--active' : ''}`} aria-expanded={expandable ? open : undefined} aria-current={active ? 'page' : undefined} disabled={disabled} onClick={onClick}>
       {icon}
       <span className="nav-item__label">{label}</span>
       {expandable && <IconChevronDown14 />}
@@ -61,11 +61,11 @@ export function NavItem({ icon, label, open = false, active = false, expandable 
 }
 
 /** Figma `Category Item` — 끌기 손잡이 + 이름 + 개수 */
-export function CategoryItem({ name, count, selected, onClick }: { name: string; count: number; selected: boolean; onClick: () => void }) {
+export function CategoryItem({ name, count, selected, reorderable = true, onClick }: { name: string; count: number; selected: boolean; reorderable?: boolean; onClick: () => void }) {
   return (
     <li>
       <button type="button" className={`category-item t-body-13-medium${selected ? ' category-item--selected' : ''}`} aria-current={selected ? 'page' : undefined} onClick={onClick}>
-        <span className="category-item__handle" aria-hidden="true">⋮⋮</span>
+        {reorderable && <span className="category-item__handle" aria-hidden="true">⋮⋮</span>}
         <span className="category-item__name">{name}</span>
         <span className="category-item__count t-label-12-medium">{count}</span>
       </button>
@@ -85,9 +85,9 @@ export function CategoryAdd({ label, onClick }: { label: string; onClick: () => 
 }
 
 /** Figma `Sub Nav` — MENU + 메뉴 4개 */
-export function SubNav({ children }: { children: ReactNode }) {
+export function SubNav({ children, label = '메뉴' }: { children: ReactNode; label?: string }) {
   return (
-    <nav className="sub-nav" aria-label="메뉴">
+    <nav className="sub-nav" aria-label={label}>
       <p className="sub-nav__menu t-body-14-bold">MENU</p>
       {children}
     </nav>

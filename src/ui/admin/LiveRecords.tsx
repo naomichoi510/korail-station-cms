@@ -1,8 +1,9 @@
-import type { FormEvent, ReactNode } from 'react';
+import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import type { Category, Destination, LocalizedText, NavigationEntry, NodeRole, QrLocation } from '../../contract';
 import { deleteCategory, deleteDestination, deleteNavigationEntry, deleteQr, saveCategory, saveDestination, saveDestinationMenu, saveQr } from '../../domain/editor/commands';
 import { missingLocalizedText, missingLocationText } from '../../domain/editor/requiredLocationText';
 import type { CommandResult, Data, StationWorkspace } from '../../domain/editor/state';
+import { Button } from './components/Button';
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? '');
 const localized = (form: FormData, name: string): LocalizedText => ({ ko: field(form, name + 'Ko'), en: field(form, name + 'En') });
@@ -15,15 +16,21 @@ export function BilingualFields({ name, label, value }: { name: string; label: s
   </div>;
 }
 
-function RecordForm({ title, onSave, onDelete, children }: {
-  title: string; onSave: (data: FormData) => boolean; onDelete?: () => void; children: ReactNode;
+function RecordForm({ title, onSave, onDelete, highlighted = false, children }: {
+  title: string; onSave: (data: FormData) => boolean; onDelete?: () => void; highlighted?: boolean; children: ReactNode;
 }) {
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!highlighted) return;
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [highlighted]);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     if (onSave(new FormData(form)) && !onDelete) form.reset();
   }
-  return <form className="stack live-form" aria-label={title} onSubmit={submit}>
+  return <form ref={ref} className={highlighted ? "stack live-form is-highlighted" : "stack live-form"} tabIndex={-1} aria-label={title} onSubmit={submit}>
     <h3>{title}</h3>
     {children}
     <div className="row">
@@ -92,10 +99,10 @@ function CategoryForm({ ws, apply, category }: RecordProps & { category?: Catego
   </RecordForm>;
 }
 
-function MenuForm({ ws, apply, entry }: RecordProps & { entry?: NavigationEntry }) {
+function MenuForm({ ws, apply, entry, highlighted = false }: RecordProps & { entry?: NavigationEntry; highlighted?: boolean }) {
   const data = ws.draft.data;
   if (entry && entry.target.kind !== 'destinations') return <p>{entry.name.ko || entry.id} · 기존 {entry.target.kind} 메뉴</p>;
-  return <RecordForm title={entry?.id ?? '새 목적지 메뉴'} {...(entry ? { onDelete: () => apply(deleteNavigationEntry(ws, entry.id)) } : {})}
+  return <RecordForm title={entry?.id ?? '새 목적지 메뉴'} highlighted={highlighted} {...(entry ? { onDelete: () => apply(deleteNavigationEntry(ws, entry.id)) } : {})}
     onSave={(f) => apply(saveDestinationMenu(ws, {
       id: entry?.id ?? field(f, 'id'), categoryId: field(f, 'category'), name: localized(f, 'name'),
       legacyMobileDestinationId: field(f, 'legacy') || null, destinationIds: f.getAll('destination').map(String),
@@ -120,21 +127,35 @@ function MenuForm({ ws, apply, entry }: RecordProps & { entry?: NavigationEntry 
   </RecordForm>;
 }
 
-export function LiveRecords({ ws, apply }: RecordProps) {
+const recordSections = [
+  ['live-qr', 'QR'], ['live-destinations', '목적지'], ['live-categories', '카테고리'], ['live-menus', '모바일 메뉴'],
+] as const;
+
+export function LiveRecords({ ws, apply, menuId }: RecordProps & { menuId: string | null }) {
   const data = ws.draft.data;
   const props = { ws, apply };
-  return <div className="live-records live-controls">
-    <section aria-label="QR 관리"><h2>QR</h2><p>같은 출발 지점에 서로 다른 QR ID를 등록할 수 있습니다. 게시하려면 각 QR의 한·영 이름과 위치 설명을 모두 입력하세요.</p>
+  const panel = useRef<HTMLDivElement>(null);
+  return <div className="live-records-panel">
+    <nav className="live-record-links" aria-label="기록 섹션">
+      {recordSections.map(([id, label]) => <Button key={id} size="s" variant="secondary" onClick={() => {
+        const section = panel.current?.querySelector<HTMLElement>(`#${id}`);
+        section?.focus({ preventScroll: true });
+        section?.scrollIntoView({ block: 'start' });
+      }}>{label}</Button>)}
+    </nav>
+    <div className="live-records live-controls" ref={panel}>
+    <section id="live-qr" aria-label="QR 관리" tabIndex={-1}><h2>QR</h2><p>같은 출발 지점에 서로 다른 QR ID를 등록할 수 있습니다. 게시하려면 각 QR의 한·영 이름과 위치 설명을 모두 입력하세요.</p>
       <QrForm {...props} />{data.qrLocations.map(q => <QrForm key={q.id} qr={q} {...props} />)}
     </section>
-    <section aria-label="목적지 관리"><h2>목적지</h2>
+    <section id="live-destinations" aria-label="목적지 관리" tabIndex={-1}><h2>목적지</h2>
       <DestinationForm {...props} />{data.destinations.map(d => <DestinationForm key={d.id} destination={d} {...props} />)}
     </section>
-    <section aria-label="카테고리 관리"><h2>카테고리</h2>
+    <section id="live-categories" aria-label="카테고리 관리" tabIndex={-1}><h2>카테고리</h2>
       <CategoryForm {...props} />{data.categories.map(c => <CategoryForm key={c.id} category={c} {...props} />)}
     </section>
-    <section aria-label="메뉴 관리"><h2>모바일 메뉴</h2><p>시설 메뉴는 카테고리 ID facilities에 연결하고 메뉴 ID에 dining 또는 luggage-lockers를 사용합니다.</p>
-      <MenuForm {...props} />{data.navigationEntries.map(e => <MenuForm key={e.id} entry={e} {...props} />)}
+    <section id="live-menus" aria-label="메뉴 관리" tabIndex={-1}><h2>모바일 메뉴</h2><p>시설 메뉴는 카테고리 ID facilities에 연결하고 메뉴 ID에 dining 또는 luggage-lockers를 사용합니다.</p>
+      <MenuForm {...props} />{data.navigationEntries.map(e => <MenuForm key={e.id} entry={e} highlighted={e.id === menuId} {...props} />)}
     </section>
+    </div>
   </div>;
 }
