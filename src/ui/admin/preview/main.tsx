@@ -18,12 +18,6 @@ const NODES: (DropdownOption & { floor: string })[] = [
   { id: 'EX-N014', title: '남측출입구 N014', meta: '1층', floor: '1층' },
   { id: 'EX-N021', title: '3층 맞이방 N021', meta: '3층', floor: '3층' },
 ];
-const EXITS: DropdownOption[] = [
-  { id: 'EX-N030', title: '대전역 동광장', meta: '1층' },
-  { id: 'EX-N031', title: '대전역 서광장', meta: '1층' },
-  { id: 'EX-N032', title: '대전역 중앙시장 입구', meta: '1층' },
-  { id: 'EX-N033', title: '대전역 3번 출구', meta: '1층' },
-];
 const item = (id: string, fields: ItemRow['fields'], photo: string | null, visible = true): ItemRow => ({ id, fields, photo: photo ? { name: photo, url: null } : null, visible });
 const fac = (id: string, name: string, node: string, hours: string, photo: string | null, extra: Partial<ItemRow['fields']> = {}, visible = true) =>
   item(id, { name, arrivalNodeId: node, hours, closedDays: ['연중무휴'], status: 'open', ...extra } as ItemRow['fields'], photo, visible);
@@ -64,10 +58,12 @@ const PARKINGS: ItemRow[] = [
 ];
 
 // 출입구 예시 (Figma 558:7508 사이드바·표 값). TODO(contract): v1.1에 출입구 없음
-const EXIT_LIST: ExitView[] = [
-  { id: 'EXIT_WEST', name: '서광장', stopNodeIds: ['EX-N031'], nodeIds: ['EX-N011'] },
-  { id: 'EXIT_EAST', name: '동광장', stopNodeIds: ['EX-N030'], nodeIds: ['EX-N006'] },
-  { id: 'EXIT_0', name: '0번 출구', stopNodeIds: ['EX-N033'], nodeIds: ['EX-N014'] },
+// 출입구 지점(nodeId)은 교통수단 표의 정류장·길안내 도착 지점 드롭다운에 출입구 이름으로 나옵니다.
+// TODO(stage): 길안내 편집에서 노드를 추가해야 나타나는 값. 지금은 더미.
+const INITIAL_EXITS: ExitView[] = [
+  { id: 'EXIT_WEST', name: '서광장', nodeId: 'EX-N031', nearNodeIds: ['EX-N011'] },
+  { id: 'EXIT_EAST', name: '동광장', nodeId: 'EX-N030', nearNodeIds: ['EX-N006'] },
+  { id: 'EXIT_0', name: '0번 출구', nodeId: 'EX-N033', nearNodeIds: ['EX-N014'] },
 ];
 const place = (id: string, name: string, description: string, mapUrl: string, photo: string | null, visible = true) => item(id, { name, description, mapUrl }, photo, visible);
 const INITIAL_PLACES: [string, ItemRow[]][] = [
@@ -108,6 +104,8 @@ const INITIAL_ROWS: [string, ItemRow[]][] = [
   ['TR_PARKING', PARKINGS],
 ];
 let catSeq = 0;
+let exitSeq = 0;
+const move = <T extends { id: string }>(list: T[], ids: string[]) => ids.map((id) => list.find((x) => x.id === id)!).filter(Boolean);
 
 function Preview() {
   const [menu, setMenu] = useState<AdminMenu>('exits');
@@ -116,28 +114,36 @@ function Preview() {
   const [catId, setCatId] = useState('DJN_002');
   const [rowsBy, setRowsBy] = useState(() => new Map(INITIAL_ROWS));
   const [changed, setChanged] = useState<Set<string>>(new Set());
+  const [savedAt, setSavedAt] = useState(new Date());
+  const [exits, setExits] = useState(INITIAL_EXITS);
   const [exitId, setExitId] = useState('EXIT_EAST');
   const [placesBy, setPlacesBy] = useState(() => new Map(INITIAL_PLACES));
   const [highlight, setHighlight] = useState<string | null>(null);
-  const nodeTitle = (id: string) => [...NODES, ...EXITS].find((n) => n.id === id)?.title ?? id;
-  const exit = EXIT_LIST.find((e) => e.id === exitId)!;
-  const exitSections: SummarySection[] = cats.flatMap((c): SummarySection[] => {
-    const rows = rowsBy.get(c.id) ?? [];
-    if (c.type === 'bus') return [{ categoryId: c.id, title: c.name, columns: BUS_SUMMARY_COLUMNS(nodeTitle), photoWidth: 220, rows: busRowsForExit(exit, rows) }];
-    if (c.type === 'parking') return [{ categoryId: c.id, title: c.name, columns: PARKING_SUMMARY_COLUMNS(nodeTitle), photoWidth: 220, rows: parkingRowsForExit(exit, rows) }];
-    return [];
-  }).filter((sec) => sec.rows.length > 0);
-  const [savedAt, setSavedAt] = useState(new Date());
+
+  // 출입구 = 정류장·길안내 도착 지점 드롭다운의 선택지
+  const exitOptions: DropdownOption[] = exits.map((e) => ({ id: e.nodeId, title: e.name, meta: '출입구' }));
+  const nodeTitle = (id: string) => [...exitOptions, ...NODES].find((n) => n.id === id)?.title ?? '';
+  const exit = exits.find((e) => e.id === exitId) ?? exits[0] ?? null;
   const cat = cats.find((c) => c.id === catId) ?? cats[0]!;
   const hhmm = savedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
   const nav = (m: AdminMenu) => cats.filter((c) => c.menu === m).map((c) => ({ id: c.id, name: c.name, count: rowsBy.get(c.id)?.length ?? 0 }));
+  const sectionsFor = (e: ExitView): SummarySection[] =>
+    cats
+      .flatMap((c): SummarySection[] => {
+        const rows = rowsBy.get(c.id) ?? [];
+        if (c.type === 'bus') return [{ categoryId: c.id, title: c.name, columns: BUS_SUMMARY_COLUMNS(nodeTitle), photoWidth: 220, rows: busRowsForExit(e, rows) }];
+        if (c.type === 'parking') return [{ categoryId: c.id, title: c.name, columns: PARKING_SUMMARY_COLUMNS(nodeTitle), photoWidth: 220, rows: parkingRowsForExit(e, rows) }];
+        return [];
+      })
+      .filter((sec) => sec.rows.length > 0);
   const tableProps = {
     rows: rowsBy.get(cat.id) ?? [],
     onRowsChange: (rows: ItemRow[]) => setRowsBy(new Map(rowsBy).set(cat.id, rows)),
     changed,
     onChangedChange: setChanged,
-    nodeOptions: NODES,
   };
+  const markChanged = (key: string) => setChanged(new Set(changed).add(key));
+
   return (
     <AdminShell
       menu={menu}
@@ -150,39 +156,82 @@ function Preview() {
           setOpen(next);
         } else setMenu(m);
       }}
-      exits={EXIT_LIST.map((e) => {
-        const ps = placesBy.get(e.id) ?? [];
-        const linked = cats.reduce((n, c) => n + (c.type === 'bus' ? busRowsForExit(e, rowsBy.get(c.id) ?? []).length : c.type === 'parking' ? parkingRowsForExit(e, rowsBy.get(c.id) ?? []).length : 0), 0);
-        return { id: e.id, name: e.name, count: linked + ps.length };
-      })}
-      onAddExit={() => undefined}
+      exits={exits.map((e) => ({ id: e.id, name: e.name, count: sectionsFor(e).reduce((n, sec) => n + sec.rows.length, 0) + (placesBy.get(e.id)?.length ?? 0) }))}
+      onCreateExit={(name) => {
+        const n = ++exitSeq;
+        const e: ExitView = { id: `EXIT_NEW_${n}`, name, nodeId: `EXIT-NODE-NEW-${n}`, nearNodeIds: [] };
+        setExits([...exits, e]);
+        setPlacesBy(new Map(placesBy).set(e.id, []));
+        setExitId(e.id);
+        setMenu('exits');
+        markChanged(`exit:${e.id}`);
+      }}
       facilityCategories={nav('facilities')}
       transportCategories={nav('transport')}
-      selectedCategoryId={menu === 'exits' ? exitId : catId}
+      selectedCategoryId={menu === 'exits' ? (exit?.id ?? null) : catId}
       onCategory={(m, id) => {
         setHighlight(null);
         setMenu(m);
         if (m === 'exits') setExitId(id);
         else setCatId(id);
       }}
-      onAddFacilityCategory={() => undefined}
+      onCreateFacilityCategory={(name) => {
+        const id = `DJN_NEW_${++catSeq}`;
+        setCats([...cats, { id, menu: 'facilities', name }]);
+        setRowsBy(new Map(rowsBy).set(id, []));
+        setCatId(id);
+        setMenu('facilities');
+        markChanged(`cat:${id}`);
+      }}
       onCreateTransportCategory={(type, name) => {
         const id = `TR_NEW_${++catSeq}`;
         setCats([...cats, { id, menu: 'transport', name, type }]);
         setRowsBy(new Map(rowsBy).set(id, []));
         setCatId(id);
         setMenu('transport');
+        markChanged(`cat:${id}`);
+      }}
+      onRenameCategory={(m, id, name) => {
+        if (m === 'exits') setExits(exits.map((e) => (e.id === id ? { ...e, name } : e)));
+        else setCats(cats.map((c) => (c.id === id ? { ...c, name } : c)));
+        markChanged(`name:${id}`);
+      }}
+      onDeleteCategory={(m, id) => {
+        if (m === 'exits') {
+          const gone = exits.find((e) => e.id === id);
+          setExits(exits.filter((e) => e.id !== id));
+          // 지운 출입구를 고른 교통수단 칸은 비움
+          if (gone) {
+            const next = new Map(rowsBy);
+            for (const [k, rows] of next)
+              next.set(
+                k,
+                rows.map((r) => {
+                  const fields = { ...r.fields };
+                  for (const key of ['stopNodeId', 'arrivalNodeId']) if (fields[key] === gone.nodeId) fields[key] = null;
+                  return { ...r, fields };
+                }),
+              );
+            setRowsBy(next);
+          }
+        } else setCats(cats.filter((c) => c.id !== id));
+        markChanged(`del:${id}`);
+      }}
+      onReorderCategories={(m, ids) => {
+        if (m === 'exits') setExits(move(exits, ids));
+        else setCats([...cats.filter((c) => c.menu !== m), ...move(cats, ids)]);
+        markChanged(`order:${m}`);
       }}
       saveLabel={`이 브라우저에 저장됨 ${hhmm}`}
       unsavedCount={changed.size}
       onSave={() => (setChanged(new Set()), setSavedAt(new Date()))}
       onBackup={() => undefined}
     >
-      {menu === 'exits' ? (
+      {menu === 'exits' && exit ? (
         <ExitScreen
           key={exit.id}
           exitName={exit.name}
-          sections={exitSections}
+          sections={sectionsFor(exit)}
           onOpenCategory={(id, rowId) => {
             setCatId(id);
             setMenu('transport');
@@ -195,9 +244,9 @@ function Preview() {
           onChangedChange={setChanged}
         />
       ) : menu === 'facilities' && cat.menu === 'facilities' ? (
-        <FacilitiesScreen key={cat.id} categoryId={cat.id} categoryName={cat.name} floorOf={(id) => NODES.find((n) => n.id === id)?.floor ?? ''} {...tableProps} />
+        <FacilitiesScreen key={cat.id} categoryId={cat.id} categoryName={cat.name} floorOf={(id) => NODES.find((n) => n.id === id)?.floor ?? ''} nodeOptions={NODES} {...tableProps} />
       ) : menu === 'transport' && cat.type ? (
-        <TransportScreen key={cat.id} type={cat.type} categoryName={cat.name} exitNodeOptions={EXITS} highlightRowId={highlight} {...tableProps} />
+        <TransportScreen key={cat.id} type={cat.type} categoryName={cat.name} nodeOptions={[...exitOptions, ...NODES]} exitNodeOptions={exitOptions} highlightRowId={highlight} {...tableProps} />
       ) : (
         <p style={{ padding: 40 }}>다음 단계에서 만들 화면이에요.</p>
       )}

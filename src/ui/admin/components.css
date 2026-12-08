@@ -6,13 +6,13 @@
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- Layout (Top Bar + Sub Nav + content) ---------- */
-.adm-page { position: relative; min-height: 100vh; background: var(--neutral-50); }
-.adm-body { display: flex; gap: 15px; padding: 0 19px 20px; align-items: flex-start; }
+.adm-page { position: relative; height: 100vh; min-height: 480px; display: flex; flex-direction: column; overflow: hidden; background: var(--neutral-50); }
+.adm-body { flex: 1; min-height: 0; display: flex; gap: 15px; padding: 0 19px 20px; align-items: stretch; }
 .adm-main { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
 .adm-main-head { display: flex; align-items: center; min-height: 68px; padding: 0 0 0 2px; }
 
 /* Top Bar */
-.top-bar { display: flex; align-items: flex-end; justify-content: space-between; padding: 20px; height: 76px; }
+.top-bar { flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding: 20px; height: 76px; }
 .top-bar__brand { display: flex; align-items: flex-end; gap: 12px; }
 .top-bar__brand img { width: 152px; height: 36px; display: block; }
 /* 로고 옆 글자는 로고 글꼴(Korail)이라 텍스트 스타일이 없습니다. TODO(font): Korail 글꼴 파일 제공 시 교체 */
@@ -27,7 +27,8 @@
 .save-state--error { color: var(--red-500); }
 
 /* Sub Nav */
-.sub-nav { width: 222px; flex: none; min-height: 804px; padding: 20px 12px; border-radius: var(--radius-20); background: var(--neutral-0); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 6px; }
+.sub-nav { width: 222px; flex: none; min-height: 0; overflow-y: auto; padding: 20px 12px; border-radius: var(--radius-20); background: var(--neutral-0); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 6px; }
+.sub-nav > * { flex: none; }
 .sub-nav__menu { padding: 0 0 6px 8px; color: var(--neutral-900); }
 .nav-item { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: var(--radius-8); color: var(--neutral-600); width: 100%; text-align: left; }
 .nav-item svg { color: var(--neutral-500); flex: none; }
@@ -53,7 +54,7 @@
 .page-title__code { color: var(--neutral-400); }
 
 /* Content panel */
-.content-panel { min-width: 0; background: var(--neutral-0); border-radius: 16px; box-shadow: var(--shadow-card); padding: 20px; display: flex; flex-direction: column; height: 736px; }
+.content-panel { min-width: 0; background: var(--neutral-0); border-radius: 16px; box-shadow: var(--shadow-card); padding: 20px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .content-panel__rows { flex: 1; min-height: 0; }
 
 /* ---------- Button ---------- */
@@ -87,7 +88,7 @@
 
 /* ---------- Search Field ---------- */
 .search-field { height: 36px; width: 280px; flex: 0 1 280px; min-width: 120px; border-radius: var(--radius-8); background: var(--neutral-50); border: 0; padding: 0 12px; color: var(--neutral-900); outline: none; font: 400 13px/1.4 var(--font-admin); }
-.search-field--s { height: 32px; width: 100%; border-radius: var(--radius-6); padding: 0 10px; font: 400 12px/1.4 var(--font-admin); }
+.search-field--s { height: 32px; width: 100%; flex: none; min-width: 0; border-radius: var(--radius-6); padding: 0 10px; font: 400 12px/1.4 var(--font-admin); }
 .search-field::placeholder { color: var(--neutral-400); }
 .search-field:focus { box-shadow: inset 0 0 0 1px var(--blue-500); }
 
@@ -248,3 +249,12 @@
 .cell-field--invalid .cell-field__value { color: var(--red-500); }
 .exit-section .photo-chip { width: 180px; }
 .exit-section--editable .photo-chip { width: 170px; }
+
+/* 사이드바 목록: 끌어서 순서 변경 · 오른쪽 클릭 메뉴 */
+.category-list__item { position: relative; }
+.category-list__item--dragging { opacity: 0.4; }
+.category-list__item--drop-before::before, .category-list__item--drop-after::after { content: ''; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 1px; background: var(--blue-500); }
+.category-list__item--drop-before::before { top: -2px; }
+.category-list__item--drop-after::after { bottom: -2px; }
+.category-item__handle { cursor: grab; }
+.menu--context { position: fixed; width: 160px; margin: 0; }

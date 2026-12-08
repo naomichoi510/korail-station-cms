@@ -54,7 +54,6 @@ export function NavItem({ icon, label, open = false, active = false, expandable 
 
 /** Figma `Category Item` — 끌기 손잡이 + 이름 + 개수 */
 export function CategoryItem({ name, count, selected, onClick }: { name: string; count: number; selected: boolean; onClick: () => void }) {
-  // TODO(spec): 드래그 순서 변경, ⋯ 메뉴(이름 변경·삭제), 더블클릭 이름 수정 — v1.1 Category에 쓰기 명령이 없어 화면만 둡니다.
   return (
     <li>
       <button type="button" className={`category-item t-body-13-medium${selected ? ' category-item--selected' : ''}`} aria-current={selected ? 'page' : undefined} onClick={onClick}>
@@ -141,7 +140,7 @@ export function CategoryAddMenu({ label, open, onOpenChange, children }: { label
 }
 
 /** 새 분류 이름 입력 (텍스트 전체 선택, Enter 확정, Esc 취소) */
-export function CategoryNameInput({ initial, onSubmit, onCancel }: { initial: string; onSubmit: (name: string) => void; onCancel: () => void }) {
+export function CategoryNameInput({ initial, onSubmit, onCancel, count = 0, label = '새 분류 이름' }: { initial: string; onSubmit: (name: string) => void; onCancel: () => void; count?: number; label?: string }) {
   const [v, setV] = useState(initial);
   const done = useRef(false);
   const finish = (fn: () => void) => {
@@ -155,7 +154,7 @@ export function CategoryNameInput({ initial, onSubmit, onCancel }: { initial: st
         <span className="category-item__handle" aria-hidden="true">⋮⋮</span>
         <input
           className="category-item__input"
-          aria-label="새 분류 이름"
+          aria-label={label}
           value={v}
           autoFocus
           onFocus={(e) => e.currentTarget.select()}
@@ -166,7 +165,7 @@ export function CategoryNameInput({ initial, onSubmit, onCancel }: { initial: st
           }}
           onBlur={() => finish(() => (v.trim() ? onSubmit(v.trim()) : onCancel()))}
         />
-        <span className="category-item__count t-label-12-medium">0</span>
+        <span className="category-item__count t-label-12-medium">{count}</span>
       </div>
     </li>
   );
