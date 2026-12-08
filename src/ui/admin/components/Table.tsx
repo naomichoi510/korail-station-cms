@@ -51,13 +51,15 @@ interface TableCellFieldProps {
   onCancel?: () => void;
   /** 선택 칸: 편집 중일 때 칸 바로 아래 뜨는 드롭다운 */
   dropdown?: ReactNode;
+  /** 값 검사 실패(예: 지도 링크 형식) — 빨간 테두리 */
+  invalid?: boolean;
 }
 
 /**
  * Figma `Table Cell Field` — Type Text·Select × State Default·Focused·Changed.
  * 한 번 클릭하면 그 칸만 편집(한 번에 한 칸). 값은 항상 한 줄, 넘치면 말줄임 + hover 툴팁.
  */
-export function TableCellField({ label, value, type, editing, changed = false, bold = false, muted = false, placeholder, onStartEdit, onCommit, onCancel, dropdown }: TableCellFieldProps) {
+export function TableCellField({ label, value, type, editing, changed = false, bold = false, muted = false, placeholder, onStartEdit, onCommit, onCancel, dropdown, invalid = false }: TableCellFieldProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const shown = value || placeholder || '';
   const tip = useTruncationTooltip(value, editing || !value);
@@ -79,6 +81,7 @@ export function TableCellField({ label, value, type, editing, changed = false, b
     !value && 'cell-field--placeholder',
     type === 'readonly' && 'cell-field--readonly',
     editing && 'cell-field--focused',
+    invalid && 'cell-field--invalid',
   ]
     .filter(Boolean)
     .join(' ');

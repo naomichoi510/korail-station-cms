@@ -7,6 +7,8 @@ import { createRoot } from 'react-dom/client';
 import { AdminShell, type AdminMenu } from '../AdminShell';
 import { FacilitiesScreen } from '../screens/FacilitiesScreen';
 import { TransportScreen, type TransportType } from '../screens/TransportScreen';
+import { BUS_SUMMARY_COLUMNS, ExitScreen, PARKING_SUMMARY_COLUMNS, type SummarySection } from '../screens/ExitScreen';
+import { busRowsForExit, parkingRowsForExit, type ExitView } from '../data/exitView';
 import type { ItemRow } from '../data/itemRow';
 import type { DropdownOption } from '../components/Dropdown';
 
@@ -43,6 +45,8 @@ const bus = (id: string, routeNo: string, direction: string, node: string, stop:
 const BUSES: ItemRow[] = [
   bus('B-01', '102', '유성온천역 방면', 'EX-N006', 'EX-N030', 'bus_102_east_stop.jpg'),
   bus('B-02', '106', '서대전역 방면', 'EX-N006', 'EX-N030', null),
+  bus('B-06', '613', '대동역 방면', 'EX-N006', 'EX-N030', '613_east.jpg'),
+  bus('B-07', '1002', '세종 방면', 'EX-N006', 'EX-N030', '1002_sejong_line.jpg'),
   bus('B-03', '2', '정부청사 방면', 'EX-N011', 'EX-N031', 'west_plaza_stop.jpg'),
   bus('B-04', '311', '대전역 종점, 유성온천역 방면 환승 가능', 'EX-N011', 'EX-N031', null, false),
   bus('B-05', '급행1', '반석역 방면', 'EX-N006', 'EX-N030', 'express1_east.jpg'),
@@ -57,6 +61,26 @@ const PARKINGS: ItemRow[] = [
   item('P-02', { name: '동광장 제2주차장', hours: '06:00 ~ 23:00', spaces: '120면', arrivalNodeId: 'EX-N006' }, null),
   item('P-03', { name: '서광장 공영주차장', hours: '00:00 ~ 24:00', spaces: '410면', arrivalNodeId: 'EX-N011' }, 'parking_west_main.jpg'),
   item('P-04', { name: '서광장 환승주차장', hours: '05:00 ~ 01:00', spaces: '85면', arrivalNodeId: 'EX-N011' }, null, false),
+];
+
+// 출입구 예시 (Figma 558:7508 사이드바·표 값). TODO(contract): v1.1에 출입구 없음
+const EXIT_LIST: ExitView[] = [
+  { id: 'EXIT_WEST', name: '서광장', stopNodeIds: ['EX-N031'], nodeIds: ['EX-N011'] },
+  { id: 'EXIT_EAST', name: '동광장', stopNodeIds: ['EX-N030'], nodeIds: ['EX-N006'] },
+  { id: 'EXIT_0', name: '0번 출구', stopNodeIds: ['EX-N033'], nodeIds: ['EX-N014'] },
+];
+const place = (id: string, name: string, description: string, mapUrl: string, photo: string | null, visible = true) => item(id, { name, description, mapUrl }, photo, visible);
+const INITIAL_PLACES: [string, ItemRow[]][] = [
+  [
+    'EXIT_EAST',
+    [
+      place('PL-01', '대전중앙시장', '역 앞 대표 전통시장, 먹거리 골목이 이어져요', 'map.naver.com/p/entry/place/11591637', 'central_market.jpg'),
+      place('PL-02', '소제동 카페거리', '옛 철도관사촌을 살린 카페와 식당 골목', 'map.naver.com/p/entry/place/1938401276', 'sojedong_street.jpg'),
+      place('PL-03', '대전근현대사전시관', '옛 충남도청 건물을 활용한 전시관', 'map.naver.com/p/entry/place/13491532', null, false),
+    ],
+  ],
+  ['EXIT_WEST', []],
+  ['EXIT_0', []],
 ];
 
 interface Cat {
@@ -86,12 +110,23 @@ const INITIAL_ROWS: [string, ItemRow[]][] = [
 let catSeq = 0;
 
 function Preview() {
-  const [menu, setMenu] = useState<AdminMenu>('facilities');
-  const [open, setOpen] = useState<Set<AdminMenu>>(new Set(['facilities']));
+  const [menu, setMenu] = useState<AdminMenu>('exits');
+  const [open, setOpen] = useState<Set<AdminMenu>>(new Set(['exits', 'facilities']));
   const [cats, setCats] = useState(INITIAL_CATS);
   const [catId, setCatId] = useState('DJN_002');
   const [rowsBy, setRowsBy] = useState(() => new Map(INITIAL_ROWS));
   const [changed, setChanged] = useState<Set<string>>(new Set());
+  const [exitId, setExitId] = useState('EXIT_EAST');
+  const [placesBy, setPlacesBy] = useState(() => new Map(INITIAL_PLACES));
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const nodeTitle = (id: string) => [...NODES, ...EXITS].find((n) => n.id === id)?.title ?? id;
+  const exit = EXIT_LIST.find((e) => e.id === exitId)!;
+  const exitSections: SummarySection[] = cats.flatMap((c): SummarySection[] => {
+    const rows = rowsBy.get(c.id) ?? [];
+    if (c.type === 'bus') return [{ categoryId: c.id, title: c.name, columns: BUS_SUMMARY_COLUMNS(nodeTitle), photoWidth: 220, rows: busRowsForExit(exit, rows) }];
+    if (c.type === 'parking') return [{ categoryId: c.id, title: c.name, columns: PARKING_SUMMARY_COLUMNS(nodeTitle), photoWidth: 220, rows: parkingRowsForExit(exit, rows) }];
+    return [];
+  }).filter((sec) => sec.rows.length > 0);
   const [savedAt, setSavedAt] = useState(new Date());
   const cat = cats.find((c) => c.id === catId) ?? cats[0]!;
   const hhmm = savedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -108,17 +143,28 @@ function Preview() {
       menu={menu}
       openMenus={open}
       onMenu={(m) => {
-        if (m === 'facilities' || m === 'transport') {
+        if (m === 'facilities' || m === 'transport' || m === 'exits') {
           const next = new Set(open);
           if (next.has(m)) next.delete(m);
           else next.add(m);
           setOpen(next);
         } else setMenu(m);
       }}
+      exits={EXIT_LIST.map((e) => {
+        const ps = placesBy.get(e.id) ?? [];
+        const linked = cats.reduce((n, c) => n + (c.type === 'bus' ? busRowsForExit(e, rowsBy.get(c.id) ?? []).length : c.type === 'parking' ? parkingRowsForExit(e, rowsBy.get(c.id) ?? []).length : 0), 0);
+        return { id: e.id, name: e.name, count: linked + ps.length };
+      })}
+      onAddExit={() => undefined}
       facilityCategories={nav('facilities')}
       transportCategories={nav('transport')}
-      selectedCategoryId={catId}
-      onCategory={(m, id) => (setCatId(id), setMenu(m))}
+      selectedCategoryId={menu === 'exits' ? exitId : catId}
+      onCategory={(m, id) => {
+        setHighlight(null);
+        setMenu(m);
+        if (m === 'exits') setExitId(id);
+        else setCatId(id);
+      }}
       onAddFacilityCategory={() => undefined}
       onCreateTransportCategory={(type, name) => {
         const id = `TR_NEW_${++catSeq}`;
@@ -132,10 +178,26 @@ function Preview() {
       onSave={() => (setChanged(new Set()), setSavedAt(new Date()))}
       onBackup={() => undefined}
     >
-      {menu === 'facilities' && cat.menu === 'facilities' ? (
+      {menu === 'exits' ? (
+        <ExitScreen
+          key={exit.id}
+          exitName={exit.name}
+          sections={exitSections}
+          onOpenCategory={(id, rowId) => {
+            setCatId(id);
+            setMenu('transport');
+            setOpen(new Set(open).add('transport'));
+            setHighlight(rowId ?? null);
+          }}
+          places={placesBy.get(exit.id) ?? []}
+          onPlacesChange={(rows) => setPlacesBy(new Map(placesBy).set(exit.id, rows))}
+          changed={changed}
+          onChangedChange={setChanged}
+        />
+      ) : menu === 'facilities' && cat.menu === 'facilities' ? (
         <FacilitiesScreen key={cat.id} categoryId={cat.id} categoryName={cat.name} floorOf={(id) => NODES.find((n) => n.id === id)?.floor ?? ''} {...tableProps} />
       ) : menu === 'transport' && cat.type ? (
-        <TransportScreen key={cat.id} type={cat.type} categoryName={cat.name} exitNodeOptions={EXITS} {...tableProps} />
+        <TransportScreen key={cat.id} type={cat.type} categoryName={cat.name} exitNodeOptions={EXITS} highlightRowId={highlight} {...tableProps} />
       ) : (
         <p style={{ padding: 40 }}>다음 단계에서 만들 화면이에요.</p>
       )}

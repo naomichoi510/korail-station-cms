@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Button, LinkButton } from '../components/Button';
+import { LinkButton } from '../components/Button';
+import { ConfirmDeleteModal } from '../components/ConfirmDelete';
 import { Checkbox, FilterChip, SearchField, StatusBadge, Toggle } from '../components/Controls';
 import { DayDropdown, formatDays, NodeDropdown, SimpleDropdown, type DropdownOption } from '../components/Dropdown';
 import { PageTitle } from '../components/Navigation';
-import { PhotoChip, PhotoUploadModal, Scrim } from '../components/Photo';
+import { PhotoChip, PhotoUploadModal } from '../components/Photo';
 import { Pagination, TableCell, TableCellField, TableEmpty, TableRow, TableToolbar } from '../components/Table';
 import { ITEM_STATUS_LABEL, type ItemRow, type ItemStatus, type ItemValue } from '../data/itemRow';
 
@@ -231,29 +232,16 @@ export function CategoryTable(p: CategoryTableProps) {
         />
       )}
       {confirmDelete && (
-        <Scrim onClose={() => setConfirmDelete(false)}>
-          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="del-title" style={{ width: 400 }}>
-            {/* TODO(spec): 일괄 삭제 확인 문구 미정 */}
-            <h2 id="del-title" className="modal__title t-title-16-bold">
-              {p.unit} {checked.size}개를 삭제할까요?
-            </h2>
-            <div className="modal__footer" style={{ justifyContent: 'flex-end' }}>
-              <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
-                취소
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  p.onRowsChange(rows.filter((r) => !checked.has(r.id)));
-                  setChecked(new Set());
-                  setConfirmDelete(false);
-                }}
-              >
-                삭제
-              </Button>
-            </div>
-          </div>
-        </Scrim>
+        <ConfirmDeleteModal
+          unit={p.unit}
+          count={checked.size}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            p.onRowsChange(rows.filter((r) => !checked.has(r.id)));
+            setChecked(new Set());
+            setConfirmDelete(false);
+          }}
+        />
       )}
     </>
   );

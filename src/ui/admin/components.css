@@ -220,3 +220,31 @@
 /* 분류 이름 입력 상태 (Sub Nav Menu=Transport (Adding)) */
 .category-item--adding { background: var(--blue-50); }
 .category-item__input { flex: 1; min-width: 0; height: 24px; padding: 0 6px; border: 1.5px solid var(--blue-500); border-radius: var(--radius-6); background: var(--neutral-0); color: var(--neutral-900); outline: none; font: 700 13px/1.4 var(--font-admin); box-shadow: var(--focus-ring); }
+
+/* ---------- 출입구 (558:7508) ---------- */
+/* 섹션을 세로로 쌓는 패널: 라운드 20, 안쪽 20/24, 섹션 사이 24 */
+.content-panel--sections { border-radius: 20px; padding: 20px 24px; gap: 24px; overflow-y: auto; overflow-x: hidden; }
+.exit-section { display: flex; flex-direction: column; min-width: 0; flex: none; }
+.exit-section__empty { color: var(--neutral-400); width: 100%; padding-left: 10px; }
+/* Group Header — 제목과 표 사이 10 */
+.group-header { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; min-width: 0; }
+.group-header__title { margin: 0; color: var(--neutral-900); white-space: nowrap; }
+.group-header__count { color: var(--neutral-400); white-space: nowrap; }
+.group-header__line { flex: 1; min-width: 0; }
+.group-header__actions { display: flex; align-items: center; gap: 14px; flex: none; }
+.group-header__error { color: var(--red-500); }
+.adm .link-button--chevron { display: inline-flex; align-items: center; gap: 2px; }
+.table-row__chevron { color: var(--neutral-500); flex: none; }
+.photo-chip--readonly, .photo-chip--readonly:hover { background: none; color: var(--neutral-600); cursor: inherit; }
+.photo-chip--readonly.photo-chip--empty, .photo-chip--readonly.photo-chip--empty:hover { color: var(--neutral-400); }
+.photo-chip--readonly:hover svg { color: var(--neutral-500); }
+/* 지도 링크: 새 탭 열기 아이콘 + 글자 칸 */
+.map-link { display: flex; align-items: center; gap: 6px; width: 180px; max-width: 100%; min-width: 0; padding-left: 10px; }
+.map-link__open { display: grid; place-items: center; width: 14px; height: 14px; flex: none; color: var(--neutral-500); }
+.map-link__open:hover { color: var(--blue-500); }
+.map-link__open--off { color: var(--neutral-200); }
+.map-link .cell-field { flex: 1; }
+.cell-field--invalid { border-color: var(--red-500); }
+.cell-field--invalid .cell-field__value { color: var(--red-500); }
+.exit-section .photo-chip { width: 180px; }
+.exit-section--editable .photo-chip { width: 170px; }

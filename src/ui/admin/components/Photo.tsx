@@ -12,15 +12,27 @@ export function PhotoPreview({ url, fileName }: { url: string | null; fileName: 
   );
 }
 
-/** Figma `Photo Chip` — State Attached·Empty·Hover. 클릭하면 사진 추가 모달 */
-export function PhotoChip({ fileName, previewUrl, label, onClick }: { fileName: string | null; previewUrl: string | null; label: string; onClick: () => void }) {
+/** Figma `Photo Chip` — State Attached·Empty·Hover. 클릭하면 사진 추가 모달. onClick이 없으면 읽기 전용(출입구 요약 표) */
+export function PhotoChip({ fileName, previewUrl, label, onClick }: { fileName: string | null; previewUrl: string | null; label: string; onClick?: () => void }) {
   const [hover, setHover] = useState(false);
+  const cls = `photo-chip${fileName ? '' : ' photo-chip--empty'}${onClick ? '' : ' photo-chip--readonly'}`;
+  const inner = (
+    <>
+      {fileName && <IconImage16 />}
+      <span className="photo-chip__name">{fileName ?? '사진 없음'}</span>
+    </>
+  );
   return (
     <div style={{ position: 'relative', minWidth: 0, maxWidth: '100%' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <button type="button" className={`photo-chip${fileName ? '' : ' photo-chip--empty'}`} aria-label={`${label} 사진: ${fileName ?? '사진 없음'}`} onClick={onClick}>
-        {fileName && <IconImage16 />}
-        <span className="photo-chip__name">{fileName ?? '사진 없음'}</span>
-      </button>
+      {onClick ? (
+        <button type="button" className={cls} aria-label={`${label} 사진: ${fileName ?? '사진 없음'}`} onClick={onClick}>
+          {inner}
+        </button>
+      ) : (
+        <span className={cls} aria-label={`${label} 사진: ${fileName ?? '사진 없음'}`}>
+          {inner}
+        </span>
+      )}
       {/* TODO(spec): 미리보기 카드 위치가 Figma 화면마다 칩 왼쪽·오른쪽·아래로 달라 확인 필요. 지금은 칩 아래. */}
       {hover && fileName && <PhotoPreview url={previewUrl} fileName={fileName} />}
     </div>

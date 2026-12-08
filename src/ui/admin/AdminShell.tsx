@@ -17,6 +17,9 @@ export interface AdminShellProps {
   menu: AdminMenu;
   openMenus: ReadonlySet<AdminMenu>;
   onMenu: (m: AdminMenu) => void;
+  /** 출입구 목록 (count = 주변 가볼만한 곳 수) */
+  exits: NavCategory[];
+  onAddExit: () => void;
   facilityCategories: NavCategory[];
   transportCategories: NavCategory[];
   selectedCategoryId: string | null;
@@ -43,8 +46,17 @@ export function AdminShell(p: AdminShellProps) {
       <div className="adm-body">
         <SubNav>
           <NavItem icon={<IconInfo />} label="기본정보" active={p.menu === 'home'} onClick={() => p.onMenu('home')} />
-          {/* TODO(stage): 출입구 하위 목록은 출입구 단계에서 연결 */}
-          <NavItem icon={<IconFlag />} label="출입구" active={p.menu === 'exits'} onClick={() => p.onMenu('exits')} />
+          {/* TODO(spec): Figma 558:7508은 출입구 목록을 '편의시설 분류' 아래에 그렸지만, 명세(사이드바 설명)대로 '출입구' 아래에 둠 — 미정 사항 확인 필요 */}
+          <NavItem icon={<IconFlag />} label="출입구" expandable open={p.openMenus.has('exits')} onClick={() => p.onMenu('exits')} />
+          {p.openMenus.has('exits') && (
+            <ul className="category-list">
+              {p.exits.map((c) => (
+                <CategoryItem key={c.id} name={c.name} count={c.count} selected={selected('exits', c.id)} onClick={() => p.onCategory('exits', c.id)} />
+              ))}
+              {/* TODO(contract): 출입구 추가 — v1.1에 출입구 데이터 없음 */}
+              <CategoryAdd label="추가" onClick={p.onAddExit} />
+            </ul>
+          )}
           <NavItem icon={<IconRoute />} label="교통수단" expandable open={p.openMenus.has('transport')} onClick={() => p.onMenu('transport')} />
           {p.openMenus.has('transport') && (
             <ul className="category-list">
