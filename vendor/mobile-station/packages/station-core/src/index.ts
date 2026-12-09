@@ -17,3 +17,8 @@ export { buildGuideSteps } from './buildGuideSteps.ts'
 export type { BuildGuideSteps, GuideStep } from '../contract/v1.1/routing.types.ts'
 export { buildRouteGeometry } from './buildRouteGeometry.ts'
 export type { BuildRouteGeometry, FloorGeometry } from '../contract/v1.1/routing.types.ts'
+
+export { validateDjnPilotPublished } from './internal/validatedSnapshots.ts'
+export { findDjnPilotRoute } from './findRoute.ts'
+export { DJN_PILOT_ENGINE, pilotDeadline } from './pilot.ts'
+export type { StationRoutePath } from './pilot.ts'

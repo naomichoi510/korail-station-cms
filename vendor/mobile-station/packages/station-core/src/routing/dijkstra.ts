@@ -51,7 +51,11 @@ function reachable(adjacency: Map<string, string[]>, start: string): Set<string>
   return seen
 }
 
-export function search(graph: Graph, origin: string, destination: string, profile: RouteProfile, closed: ReadonlySet<string>) {
+export function search(graph: Graph, origin: string, destination: string, profile: RouteProfile, closed: ReadonlySet<string>, pilot = false) {
+  // 시험 경로는 실제 척도와 무관한 양수 점수로 비교합니다.
+  const costOf = (row: IndexedEdge) => pilot
+    ? (graph.nodes.get(row.edge.fromNodeId)?.floorId === graph.nodes.get(row.edge.toNodeId)?.floorId ? 1 : 2)
+    : row.edge.distanceMeters === null ? null : toDistanceUnits(row.edge.distanceMeters.value)
   const adjacency = new Map<string, IndexedEdge[]>(), forward = new Map<string, string[]>(), backward = new Map<string, string[]>()
   for (const row of graph.edges.values()) if (allowed(row, profile, closed)) {
     const edge = row.edge
@@ -70,14 +74,14 @@ export function search(graph: Graph, origin: string, destination: string, profil
       const edges = path(current)
       if (current.cost > BigInt(Number.MAX_SAFE_INTEGER)) {
         let sum = 0n
-        const edge = edges.find(row => { sum += BigInt(toDistanceUnits(row.edge.distanceMeters!.value)!); return sum > BigInt(Number.MAX_SAFE_INTEGER) })!
+        const edge = edges.find(row => { sum += BigInt(costOf(row)!); return sum > BigInt(Number.MAX_SAFE_INTEGER) })!
         return { kind: 'overflow' as const, edge }
       }
       return { kind: 'found' as const, edges, units: Number(current.cost) }
     }
     for (const row of adjacency.get(current.node) ?? []) {
-      if (row.edge.distanceMeters === null) continue
-      const units = toDistanceUnits(row.edge.distanceMeters.value)
+      if (!pilot && row.edge.distanceMeters === null) continue
+      const units = costOf(row)
       if (units === null) return { kind: 'invalid-cost' as const, edge: row }
       const candidate: Label = { node: row.edge.toNodeId, cost: current.cost + BigInt(units), previous: current, via: row }
       const old = best.get(candidate.node)

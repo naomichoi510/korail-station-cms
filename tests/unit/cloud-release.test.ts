@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { zipSync, unzipSync } from 'fflate';
+import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import type { DraftEnvelope, Reviewable } from '../../src/contract';
+import type { DraftEnvelope } from '../../src/contract';
+import { releaseFixture as fixture, djnPilotFixture } from '../fixtures/releaseFixture';
 import { recordReview } from '../../src/domain/editor/reviews';
 import { emptyMeta } from '../../src/domain/editor/state';
 import { createReleaseHandler, releaseRoot } from '../../server/cloud/release';
@@ -10,48 +10,13 @@ import type { ReleaseEnv } from '../../server/cloud/config';
 import { authenticate } from '../../vendor/mobile-station/server/cloud/auth.ts';
 import type { StationBucket } from '../../vendor/mobile-station/server/cloud/storage.ts';
 import { jsonBytes, sha256 } from '../../vendor/mobile-station/src/cloud/protocol.ts';
-import { findRoute, validatePublishedDataset, type PackageFile } from '../../vendor/mobile-station/packages/station-core/src/index.ts';
+import { DJN_PILOT_ENGINE, findDjnPilotRoute, findRoute, validateDjnPilotPublished, validatePublishedDataset, type PackageFile } from '../../vendor/mobile-station/packages/station-core/src/index.ts';
 
 const clock = '2026-12-09T01:00:00.000Z';
 const host = 'http://cms.local';
 const visitorOrigin = 'http://mobile.local';
 const admin = '/api/admin/stations/LAB/';
 const visitor = '/api/stations/LAB/';
-const sample = unzipSync(readFileSync('contract/v1.1/mock-station.zip'));
-
-// LAB은 운영과 무관한 합성 실험용입니다. 제공 자료와 승인 상태는 테스트 어댑터에서만 구성합니다.
-function fixture(edit?: (draft: DraftEnvelope, files: Record<string, Uint8Array>) => void) {
-  const draft = JSON.parse(Buffer.from(sample['station.json']!).toString('utf8').replaceAll('TEST', 'LAB')) as DraftEnvelope;
-  const d = draft.data;
-  const guides = d.edges.map(edge => edge.guide);
-  for (const row of [d.station, ...d.floors, ...d.nodes, ...d.edges, ...guides, ...d.destinations, ...d.qrLocations, ...d.assets] as Reviewable[]) {
-    row.developmentOnly = false;
-    row.verification = { status: 'verified', evidence: { reference: 'LAB-field-check', verifiedAt: '2026-12-09T00:00:00Z', revision: row.revision } };
-  }
-  for (const floor of d.floors) if (floor.scaleEvidenceRef) floor.scaleEvidenceRef = 'LAB-scale-reference';
-  for (const q of d.qrLocations) {
-    const node = d.nodes.find(n => n.id === q.nodeId)!;
-    if (!node.roles.includes('qr')) node.roles.push('qr');
-  }
-  for (const destination of d.destinations) {
-    const node = d.nodes.find(n => n.id === destination.nodeId)!;
-    if (!node.roles.includes('destination')) node.roles.push('destination');
-  }
-  for (const edge of d.edges) {
-    if (edge.distanceMeters) edge.distanceMeters = { ...edge.distanceMeters, source: 'survey', evidenceRef: 'LAB-survey' };
-    if (edge.estimatedSeconds?.evidenceRef) edge.estimatedSeconds.evidenceRef = 'LAB-time';
-  }
-  for (const asset of d.assets) {
-    asset.source = 'provided';
-    asset.usageApproval = { status: 'approved', evidenceRef: `LAB-rights-${asset.id}` };
-  }
-  const files = Object.fromEntries(Object.entries(sample).filter(([name]) => name !== 'station.json')
-    .map(([name, bytes]) => [name.replaceAll('TEST', 'LAB'), bytes]));
-  edit?.(draft, files);
-  const zip = zipSync({ 'station.json': jsonBytes(draft), ...files });
-  return { draft, zip, files };
-}
-
 class Bucket implements StationBucket {
   readonly entries = new Map<string, { etag: string; bytes: Uint8Array }>();
   failure = '';
@@ -73,12 +38,13 @@ class Bucket implements StationBucket {
   }
 }
 
-function setup() {
+function setup(pilot = false) {
   const bucket = new Bucket();
   const env: ReleaseEnv = {
     STATION_CLOUD_ENABLED: 'true', STATION_CLOUD_ENV: 'real-station-release', STATION_RELEASE_HOSTNAME: 'cms.local',
-    STATION_RELEASE_STATION_ID: 'LAB', STATION_RELEASE_DATA: bucket, STATION_PUBLIC_MOBILE_ORIGIN: visitorOrigin,
-    STATION_CONTROL_MAX_MINUTES: '90', STATION_PUBLISH_ENABLED: 'true',
+    STATION_RELEASE_STATION_ID: pilot ? 'DJN' : 'LAB', STATION_RELEASE_DATA: bucket, STATION_PUBLIC_MOBILE_ORIGIN: visitorOrigin,
+    STATION_CONTROL_MAX_MINUTES: '90', STATION_PUBLISH_ENABLED: pilot ? 'false' : 'true',
+    ...(pilot ? { STATION_DJN_PILOT_PUBLISH_ENABLED: 'true', STATION_DJN_PILOT_UNTIL: '2026-12-09T01:45:00.000Z' } : {}),
   };
   let now = new Date(clock);
   const handler = createReleaseHandler({ localHarness: true, now: () => now, authenticate: async request => {
@@ -380,4 +346,64 @@ it('DJN 설정은 한 역사만 열며 TEST와 다른 역사 초안은 저장하
   expect((await h.call('/api/admin/stations/DJN/draft', 'PUT', fixture().zip, null, options)).status).toBe(422);
   expect((await h.call('/api/stations/DJN/current', 'GET', undefined, undefined, options)).status).toBe(404);
   expect(h.bucket.writes).toBe(0);
+});
+
+describe('기간 한정 DJN 시험 공급(합성 자료)', () => {
+  const pilotAdmin = '/api/admin/stations/DJN/pilot/';
+  const pilotPublic = '/api/stations/DJN/pilot/';
+  async function prepare(h: Harness, candidate = djnPilotFixture()) {
+    const put = await h.call(pilotAdmin + 'draft', 'PUT', candidate.zip, null);
+    expect(put.status).toBe(201);
+    const { pointer: { revision } } = await put.json() as { pointer: { revision: string } };
+    const endpoint = pilotAdmin + `revisions/${revision}/`;
+    expect((await h.call(endpoint + 'media-review', 'PUT', approvedMedia, null)).status).toBe(200);
+    const observed = fieldCheck(candidate.draft);
+    expect((await h.call(endpoint + 'control-review', 'PUT', { ...observed,
+      edges: observed.edges.map(edge => ({ ...edge, status: 'open' })) }, null)).status).toBe(200);
+    return { endpoint, revision, candidate };
+  }
+
+  it('별도 승인·포인터·만료를 적용하고 누락/추정 비용을 소비해도 미터값을 반환하지 않습니다', async () => {
+    const h = setup(true);
+    const { revision, endpoint, candidate } = await prepare(h);
+    expect((await h.call(pilotPublic + 'current')).status).toBe(404);
+    expect((await h.call(endpoint + 'publish', 'POST', approval(revision, null), undefined, { role: 'editor' })).status).toBe(403);
+    const validation = await h.call(endpoint + 'validate', 'POST', {}).then(r => r.json());
+    expect(validation, JSON.stringify(validation)).toMatchObject({ publicationReady: true, pathsReady: true, pixelReady: true });
+    expect((await h.call(endpoint + 'publish', 'POST', approval(revision, null))).status).toBe(201);
+    expect((await h.call('/api/stations/DJN/current')).status).toBe(404);
+    expect((await h.call('/api/admin/stations/DJN/current')).status).toBe(404);
+    const base = pilotPublic + `revisions/${revision}/`;
+    expect(await h.call(base + 'manifest').then(r => r.json())).toMatchObject({ pilotUntil: '2026-12-09T01:45:00.000Z' });
+    const published: unknown = await h.call(base + 'station').then(r => r.json());
+    const files = candidate.draft.data.assets.map(({ path, contentHash, byteLength, mimeType }) => ({ path, contentHash, byteLength, mimeType }));
+    expect(validatePublishedDataset(published, files).ok).toBe(false);
+    const accepted = validateDjnPilotPublished(published, files);
+    if (!accepted.ok) throw Error(JSON.stringify(accepted));
+    const query = { stationId: 'DJN', publicationVersion: revision, origin: { kind: 'qr' as const, qrId: 'DJN-QR001' }, destinationId: 'DJN-D001', profile: 'shortest' as const };
+    const context = { purpose: 'operational' as const, engineVersion: DJN_PILOT_ENGINE, publicationTrusted: true as const,
+      closure: { status: 'fresh' as const, closedEdgeIds: [] } };
+    expect(findRoute(accepted.value.dataset, query, context).ok).toBe(false);
+    expect(findDjnPilotRoute(accepted.value.dataset, query, context)).toMatchObject({ ok: true, value: { cost: null } });
+    expect(findDjnPilotRoute(accepted.value.dataset, query, { ...context, closure: { status: 'unavailable' } })).toMatchObject({ ok: false, error: { code: 'closure-status-unavailable' } });
+    expect(findDjnPilotRoute(accepted.value.dataset, { ...query, destinationId: 'DJN-D999' }, context).ok).toBe(false);
+    expect((await h.call(base + 'package')).status).toBe(404);
+    h.setNow('2026-12-09T01:46:00.000Z');
+    h.env.STATION_DJN_PILOT_UNTIL = '2026-12-09T02:30:00.000Z';
+    expect((await h.call(pilotPublic + 'current')).status).toBe(404);
+    expect((await h.call(base + 'station')).status).toBe(404);
+  });
+
+  it('연결 단절과 승인 스위치 누락을 각각 차단하고 기존 포인터를 건드리지 않습니다', async () => {
+    const h = setup(true);
+    const broken = djnPilotFixture();
+    broken.draft.data.edges.filter(e => e.fromNodeId === broken.draft.data.qrLocations[0]!.nodeId).forEach(e => { e.status = 'closed'; });
+    broken.zip = zipSync({ 'station.json': jsonBytes(broken.draft), ...broken.files });
+    const { revision, endpoint } = await prepare(h, broken);
+    expect(await h.call(endpoint + 'validate', 'POST', {}).then(r => r.json())).toMatchObject({ publicationReady: false, pathsReady: false });
+    expect((await h.call(endpoint + 'publish', 'POST', approval(revision, null))).status).toBe(409);
+    h.env.STATION_DJN_PILOT_PUBLISH_ENABLED = 'false';
+    expect((await h.call(endpoint + 'publish', 'POST', approval(revision, null))).status).toBe(403);
+    expect((await h.call(pilotPublic + 'current')).status).toBe(404);
+  });
 });

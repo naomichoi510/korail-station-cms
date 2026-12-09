@@ -8,6 +8,8 @@ export interface ReleaseEnv extends AdminEnv {
   STATION_RELEASE_DATA?: StationBucket;
   STATION_PUBLIC_MOBILE_ORIGIN?: string;
   STATION_CONTROL_MAX_MINUTES?: string;
+  STATION_DJN_PILOT_UNTIL?: string;
+  STATION_DJN_PILOT_PUBLISH_ENABLED?: string;
 }
 
 export function releaseConfig(env: ReleaseEnv, url: URL, local = false) {

@@ -2,6 +2,7 @@ import type { DraftEnvelope, PublishedEnvelope } from '../../contract/v1.1/types
 import type { DeepReadonly, ValidateDataset, ValidatePublishedDataset, Validated } from '../../contract/v1.1/routing.types.ts'
 import { inspectDraft, inspectPublished } from '../draft/inspectDraft.ts'
 import { collectPublicationIssues } from '../publication/collectPublicationIssues.ts'
+import { DJN_PILOT_ENGINE } from '../pilot.ts'
 import { freezeGraph } from './freezeGraph.ts'
 
 // validator 성공 객체의 로컬 식별일 뿐 발행자 인증/운영 승인이 아닙니다.
@@ -34,10 +35,15 @@ export const validateDataset: ValidateDataset = (input, files, purpose) => {
 }
 
 /** 데이터 소비 검사만 수행합니다. 발행자 신뢰·바이트 무결성·운영 권한은 증명하지 않습니다. */
-export const validatePublishedDataset: ValidatePublishedDataset = (input, files) => {
+function validatePublication(input: unknown, files: Parameters<ValidatePublishedDataset>[1], pilot: boolean): ReturnType<ValidatePublishedDataset> {
   const result = inspectPublished(input, files)
   if (!result.ok) return result
-  const issues = collectPublicationIssues(result.value.published.data)
+  const envelope = result.value.published
+  if (pilot ? envelope.engineVersion !== DJN_PILOT_ENGINE || envelope.data.station.id !== 'DJN' : envelope.engineVersion === DJN_PILOT_ENGINE) {
+    return { ok: false, error: { code: 'not-approved', message: '시험 게시 정책과 버전이 일치하지 않습니다.',
+      issues: [{ code: 'approval.trust', severity: 'error', path: '' }] } }
+  }
+  const issues = collectPublicationIssues(envelope.data, pilot)
   const first = issues[0]
   if (first && issues.some(issue => issue.severity === 'error')) {
     // 승인 실패(access)가 필수 안내 부족(presentation)보다 우선합니다.
@@ -55,3 +61,6 @@ export const validatePublishedDataset: ValidatePublishedDataset = (input, files)
   snapshots.add(dataset)
   return { ok: true, value: { dataset, report: { structurallyValid: true, publicationReady: true, issues } } }
 }
+
+export const validatePublishedDataset: ValidatePublishedDataset = (input, files) => validatePublication(input, files, false)
+export const validateDjnPilotPublished: ValidatePublishedDataset = (input, files) => validatePublication(input, files, true)

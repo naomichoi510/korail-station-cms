@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "test:exporter:mobile": "node scripts/verify-mobile-exporter.mjs",
     "test:e2e:release": "playwright test --config playwright.release.config.ts",
-    "build:preview": "vite build --base ./ --outDir dist-preview --emptyOutDir && node scripts/inline-single-html.mjs dist-preview dist-preview/cms-preview.html"
+    "build:preview": "vite build --base ./ --outDir dist-preview --emptyOutDir && node scripts/inline-single-html.mjs dist-preview dist-preview/cms-preview.html",
+    "test:e2e:pilot": "playwright test --config playwright.pilot.config.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

@@ -33,8 +33,8 @@ function ProofState({ value }: { value: CloudReview }) {
   return <p>서버 확인 기록 · 유효 기한 {String(review.validUntil ?? '')}</p>;
 }
 
-export function ReleaseConsole({ station, origin }: { station: string; origin: string }) {
-  const client = () => createStationCloudClient(origin);
+export function ReleaseConsole({ station, origin, pilot = false }: { station: string; origin: string; pilot?: boolean }) {
+  const client = () => createStationCloudClient(origin, undefined, pilot);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [revision, setRevision] = useState('');
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -110,13 +110,14 @@ export function ReleaseConsole({ station, origin }: { station: string; origin: s
   const rollback = Boolean(loaded && summary?.history.includes(loaded.revision));
   const options = [...new Set([summary?.draftRevision, summary?.publishedRevision, ...(summary?.history ?? [])].filter(Boolean))];
 
-  return <section className="stack" aria-label="실제 역사 게시">
-    <h2>실제 역사 검증·게시</h2>
+  return <section className="stack" aria-label={pilot ? 'DJN 시험 게시' : '실제 역사 게시'}>
+    <h2>{pilot ? 'DJN 시험 검증·게시' : '실제 역사 검증·게시'}</h2>
     <button type="button" disabled={busy} onClick={() => void perform(refresh)}>서버 초안과 공개 revision 확인</button>
     <p role="status">{status}</p>
     {summary && <>
       <p>클라우드 초안 <code>{summary.draftRevision ?? '없음'}</code></p>
       <p>현재 공개 revision <code>{summary.publishedRevision ?? '없음'}</code></p>
+      {summary.pilotUntil && <p>시험 종료(UTC) <code>{summary.pilotUntil}</code></p>}
       <p>{summary.publicationEnabled ? '게시 환경 활성' : '게시 환경 비활성'}</p>
       <label>검토할 서버 revision<select disabled={busy} value={revision} onChange={e => { setRevision(e.target.value); clearLoaded(); }}>
         <option value="">선택</option>
@@ -190,6 +191,7 @@ export function ReleaseConsole({ station, origin }: { station: string; origin: s
       <button type="button" disabled={busy || !summary.canWrite} onClick={() => void perform(validate)}>게시 사전 검사</button>
       {validation && <section className="stack" aria-label="게시 사전 검사 결과">
         <p>미디어 확인 {validation.mediaReady ? '유효' : '미충족'} · 통행 확인 {validation.controlReady ? '유효' : '미충족'}</p>
+        {pilot && <p>모든 출발·목적지 조합 {validation.pathsReady ? '연결 확인' : '미확인'} · 사진 픽셀 한도 {validation.pixelReady ? '충족' : '초과'} · 전송 한도 {validation.bytesReady ? '충족' : '초과'}</p>}
         {validation.issues.length > 0 && <ul>{validation.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>}
       </section>}
       {summary.canPublish && summary.canWrite && summary.publicationEnabled &&
@@ -205,7 +207,7 @@ export function ReleaseConsole({ station, origin }: { station: string; origin: s
           });
         }}>
           <label>게시 승인 근거 코드<input name="approval" required maxLength={96} /></label>
-          <label className="check"><input type="checkbox" name="confirmed" required />선택한 revision의 운영 공개를 승인합니다.</label>
+          <label className="check"><input type="checkbox" name="confirmed" required />{pilot ? '선택한 revision의 기간 제한 시험 공개를 승인합니다.' : '선택한 revision의 운영 공개를 승인합니다.'}</label>
           <button type="submit" disabled={busy || !validation?.ready}>{rollback ? '선택한 공개 버전 복구' : '선택한 revision 게시'}</button>
         </form>}
     </>}

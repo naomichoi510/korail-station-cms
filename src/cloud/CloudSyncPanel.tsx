@@ -4,6 +4,8 @@ import { browserDecode } from '../exchange/rasterFile';
 import { importStationZip } from '../exchange/stationZip';
 import { downloadBytes } from '../ui/workspace/download';
 import { ReleaseConsole } from './ReleaseConsole';
+import { PilotWorkspace } from './PilotWorkspace';
+import { djnPilotEnabled } from './pilotUi';
 import { createStationCloudClient, type SavedRevision } from './client';
 
 const messages = {
@@ -38,7 +40,7 @@ function errorStatus(error: unknown): CloudStatus {
   }
 }
 
-export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
+export function CloudSyncPanel({ workspace, pilot = false }: { workspace: StationWorkspace; pilot?: boolean }) {
   const release = import.meta.env.VITE_STATION_RELEASE_ENABLED === 'true';
   const origin = release ? window.location.origin : import.meta.env.VITE_STATION_API_ORIGIN as string | undefined;
   const [status, setStatus] = useState<CloudStatus>(origin ? 'loading' : 'disabled');
@@ -52,11 +54,11 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
 
   useEffect(() => {
     const request = (generation.current = {});
-    if (origin) void Promise.resolve().then(() => createStationCloudClient(origin).current(station)).then(value => {
+    if (origin) void Promise.resolve().then(() => createStationCloudClient(origin, undefined, pilot).current(station)).then(value => {
       if (request === generation.current) { setSaved(value); setStatus('ready'); }
     }).catch(error => { if (request === generation.current) setStatus(errorStatus(error)); });
     return () => { generation.current = {}; };
-  }, [origin, station]);
+  }, [origin, station, pilot]);
 
   async function refresh() {
     if (!origin) return;
@@ -67,7 +69,7 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
     setAcknowledged(null);
     setDownloaded(null);
     try {
-      const value = await createStationCloudClient(origin).current(station);
+      const value = await createStationCloudClient(origin, undefined, pilot).current(station);
       if (request === generation.current) { setSaved(value); setStatus('ready'); }
     } catch (error) { if (request === generation.current) setStatus(errorStatus(error)); }
   }
@@ -78,7 +80,7 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
     const revision = saved.revision;
     setStatus('downloading');
     try {
-      const bytes = await createStationCloudClient(origin).downloadDraft(station, revision);
+      const bytes = await createStationCloudClient(origin, undefined, pilot).downloadDraft(station, revision);
       const inspected = await importStationZip(bytes, { parser: new DOMParser(), decode: browserDecode });
       if (!inspected.ok || inspected.summary.stationId !== station) throw Error('invalid-cloud-archive');
       if (request !== generation.current) return;
@@ -97,7 +99,7 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
     const request = (generation.current = {});
     setStatus('saving');
     try {
-      const result = await createStationCloudClient(origin).save(captured, saved?.revision ?? null);
+      const result = await createStationCloudClient(origin, undefined, pilot).save(captured, saved?.revision ?? null);
       if (request !== generation.current) return;
       setSaved(result);
       setSavedWorkspace(captured);
@@ -120,14 +122,14 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
     setStatus('requesting');
     const request = (generation.current = {});
     try {
-      const result = await createStationCloudClient(origin).requestPublication(station, saved.revision);
+      const result = await createStationCloudClient(origin, undefined, pilot).requestPublication(station, saved.revision);
       if (request === generation.current) setStatus(result.status === 'blocked' ? 'blocked' : 'requested');
     } catch (error) { if (request === generation.current) setStatus(errorStatus(error)); }
   }
 
   const busy = ['loading', 'saving', 'requesting', 'downloading'].includes(status);
-  return <><section className="stack" aria-label="클라우드 저장" data-testid="cloud-sync-panel">
-    <h2>클라우드 저장</h2>
+  return <><section className="stack" aria-label={pilot ? '시험 초안 저장' : '클라우드 저장'} data-testid={pilot ? 'pilot-cloud-sync-panel' : 'cloud-sync-panel'}>
+    <h2>{pilot ? 'DJN 시험 초안 클라우드 저장' : '클라우드 저장'}</h2>
     <p className="muted small">브라우저 자동 저장·ZIP 백업·클라우드 저장·운영 공개 승인은 각각 별개입니다.</p>
     <p role="status">{messages[status]}</p>
     {saved && <p className="small" style={{ overflowWrap: 'anywhere' }} data-testid="saved-cloud-revision">서버 revision: {saved.revision}</p>}
@@ -146,6 +148,8 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
     <button type="button" onClick={() => void publication()} disabled={!origin || !saved || busy || savedWorkspace !== workspace || !savable}>게시 검토 요청</button>
     <p className="small">운영 게시에는 게시 담당자와 서버 검증·운영 승인이 필요합니다.</p>
   </section>
-  {release && origin && station !== 'TEST' && <ReleaseConsole station={station} origin={origin} />}
+  {release && origin && station !== 'TEST' && <ReleaseConsole station={station} origin={origin} pilot={pilot} />}
+  {release && !pilot && djnPilotEnabled && station === 'DJN' &&
+    <PilotWorkspace workspace={workspace} renderCloud={candidate => <CloudSyncPanel workspace={candidate} pilot />} />}
   </>;
 }

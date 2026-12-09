@@ -28,7 +28,9 @@ import { LiveAdmin, saveStatusLabel } from '../ui/admin/LiveAdmin';
 import { useAssetUrls } from '../ui/workspace/useAssetUrls';
 import { PhotoPanel } from '../ui/panels/PhotoPanel';
 import { attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt } from '../domain/editor/photos';
-import { browserDecode, inspectRasterFile } from '../exchange/rasterFile';
+import { browserDecode } from '../exchange/rasterFile';
+import { prepareStationPhoto } from '../exchange/pilotPhoto';
+import { djnPilotEnabled } from '../cloud/pilotUi';
 import { guideMissing } from '../domain/guideStatus';
 import { initialWorkspaces, putWorkspace, type WorkspacesState } from '../ui/workspace/workspaces';
 import { BackupPanel, type PendingImport } from '../ui/panels/BackupPanel';
@@ -170,9 +172,9 @@ export function App() {
   }
 
   async function pickPhoto(edgeId: string, file: File) {
-    const r = await inspectRasterFile(file, browserDecode);
+    const r = await prepareStationPhoto(file, ws.draft.data.station.id);
     if (!r.ok) return setNotice({ kind: 'error', text: `${file.name}: ${r.problems.join(' ')}` });
-    const res = attachEdgePhoto(ws, edgeId, { bytes: new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: r.mimeType }), mimeType: r.mimeType, ext: r.ext, width: r.width, height: r.height, contentHash: r.contentHash, byteLength: r.byteLength });
+    const res = attachEdgePhoto(ws, edgeId, { bytes: new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: r.mimeType }), mimeType: r.mimeType, ext: r.ext, width: r.width, height: r.height, contentHash: r.contentHash, byteLength: r.byteLength }, { retainId: djnPilotEnabled && ws.draft.data.station.id === 'DJN' });
     if (!res.ok) return setNotice({ kind: 'error', text: res.message });
     if (!commitWorkspace(res.value.ws)) return;
     setNotice(res.value.arrowRemoved ? { kind: 'info', text: '사진을 바꿔서 화살표를 지웠습니다. 새 사진에 다시 넣어 주세요.' } : null);

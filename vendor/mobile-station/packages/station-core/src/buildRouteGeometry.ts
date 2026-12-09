@@ -1,3 +1,4 @@
+import type { StationRoutePath } from './pilot.ts'
 import type { BuildRouteGeometry, FloorGeometry } from '../contract/v1.1/routing.types.ts'
 import { prepareGeometry } from './geometry/prepareGeometry.ts'
 import { freezeGraph } from './internal/freezeGraph.ts'
@@ -10,7 +11,7 @@ type Mutable<T> = T extends object ? { -readonly [K in keyof T]: Mutable<T[K]> }
 type FloorVisit = Mutable<FloorGeometry>
 
 /** 순수 지도 데이터 소비입니다. 호출 환경 인증·최신 통제 검증을 대신하지 않습니다. */
-export const buildRouteGeometry: BuildRouteGeometry = (datasetInput, routeInput) => {
+export const buildRouteGeometry = (datasetInput: Parameters<BuildRouteGeometry>[0], routeInput: StationRoutePath): ReturnType<BuildRouteGeometry> => {
   const input = readRouteInput(datasetInput, routeInput)
   if (!input.ok) return input
   const { dataset, graph, route } = input.value

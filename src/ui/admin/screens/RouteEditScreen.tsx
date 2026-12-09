@@ -3,7 +3,8 @@ import type { DirectedEdge, EdgeKind, LocalizedText, Point, StationNode } from '
 import { addEdge, addNode, deleteEdge, deleteNode, setEdgeMidpoints, setSurveyDistance, updateEdge, updateEdgeGuideText, updateNode, moveNode } from '../../../domain/editor/commands';
 import { attachEdgePhoto, detachEdgePhoto, setEdgeArrow, setEdgePhotoAlt } from '../../../domain/editor/photos';
 import type { CommandResult, StationWorkspace } from '../../../domain/editor/state';
-import { browserDecode, inspectRasterFile } from '../../../exchange/rasterFile';
+import { prepareStationPhoto } from '../../../exchange/pilotPhoto';
+import { djnPilotEnabled } from '../../../cloud/pilotUi';
 import { EDGE_KIND_LABELS } from '../../panels/EdgeEditor';
 import { LocalizedInput } from '../../panels/LocalizedInput';
 import { CoordForm } from '../../panels/NodeEditor';
@@ -564,9 +565,10 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
   const mids = Math.max(0, edge.geometry.length - 2);
   const setInstruction = (patch: Partial<LocalizedText>) => p.onApply(updateEdgeGuideText(ws, edge.id, { instruction: { ...edge.guide.instruction, ...patch } }));
 
-  const pickPhoto = async (file: File) => {
+  const pilotPhoto = djnPilotEnabled && ws.draft.data.station.id === 'DJN';
+  const pickPhoto = async (file: File, keepArrow: boolean) => {
     // 기존 앱과 같은 순서: inspectRasterFile로 검사 → attachEdgePhoto
-    const r = await inspectRasterFile(file, browserDecode);
+    const r = await prepareStationPhoto(file, ws.draft.data.station.id);
     if (!r.ok) return `${file.name}: ${r.problems.join(' ')}`;
     const attached = p.onRun(
       attachEdgePhoto(ws, edge.id, {
@@ -577,7 +579,7 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
         height: r.height,
         contentHash: r.contentHash,
         byteLength: r.byteLength,
-      }),
+      }, { retainId: pilotPhoto, keepArrow: pilotPhoto && keepArrow }),
       (v) => {
         p.onWorkspace(v.ws);
         if (v.arrowRemoved) p.onNotice('사진을 바꿔서 화살표를 지웠어요. 새 사진에 다시 넣어 주세요.');
@@ -725,7 +727,7 @@ function EdgeInspector(p: InspectorBase & { edge: DirectedEdge; onSelectNode: (i
                   }))} />
               </div>
             </section>
-            {photoDialog && <PhotoUploadModal guide title="안내 사진" subtitle={edge.id} onApply={pickPhoto} onCancel={closePhoto} />}
+            {photoDialog && <PhotoUploadModal guide title="안내 사진" subtitle={edge.id} onApply={pickPhoto} autoOptimize={pilotPhoto} arrowReference={pilotPhoto && edge.guide.arrow ? photoUrl ?? undefined : undefined} onCancel={closePhoto} />}
           </>
         )}
       </div>

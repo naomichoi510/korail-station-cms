@@ -139,3 +139,32 @@ it('도착 사진을 별도로 저장하고 교체·해제 시 구간 사진과 
   expect(removed.draft.data.assets.map(asset => asset.kind)).toEqual(['floorMap', 'guidePhoto']);
   expect(removed.draft.data.edges).toEqual(withGuide.draft.data.edges);
 });
+
+it('시험 교체는 단일 참조 ID를 유지하고 새 사용 승인을 요구하며 같은 프레임의 확인된 화살표만 갱신합니다', () => {
+  const first = must(attachEdgePhoto(ws2(), 'DJN-E001', photo('aa')));
+  let workspace = must(setEdgeArrow(first.ws, 'DJN-E001', { x: 0.25, y: 0.75, rotation: 20 }));
+  workspace = { ...workspace, draft: { ...workspace.draft, data: { ...workspace.draft.data,
+    assets: workspace.draft.data.assets.map(asset => asset.id === first.assetId
+      ? { ...asset, usageApproval: { status: 'approved', evidenceRef: 'TEST-old-approval' } } : asset),
+  } } };
+  const kept = must(attachEdgePhoto(workspace, 'DJN-E001', photo('bb', 'png'), { retainId: true, keepArrow: true }));
+  expect(kept.assetId).toBe(first.assetId);
+  const asset = kept.ws.draft.data.assets.find(row => row.id === first.assetId)!;
+  expect(asset).toMatchObject({ contentHash: photo('bb').contentHash, revision: `${first.assetId}-r2`,
+    usageApproval: { status: 'pending', evidenceRef: null }, verification: { status: 'unverified' } });
+  expect(kept.ws.draft.data.edges[0]!.guide.arrow).toEqual({ x: 0.25, y: 0.75, rotation: 20, photoRevision: asset.revision });
+  expect(kept.ws.files.has(`assets/${first.assetId}.jpg`)).toBe(false);
+  expect(workspace.files.has(`assets/${first.assetId}.jpg`)).toBe(true);
+  const changedFrame = must(attachEdgePhoto(kept.ws, 'DJN-E001', { ...photo('cc'), width: 1920, height: 1080 },
+    { retainId: true, keepArrow: true }));
+  expect(changedFrame.ws.draft.data.edges[0]!.guide.arrow).toBeNull();
+
+  const guide = workspace.draft.data.edges[0]!.guide;
+  const shared: StationWorkspace = { ...workspace, draft: { ...workspace.draft, data: { ...workspace.draft.data,
+    edges: workspace.draft.data.edges.map((edge, index) => index === 1 ? { ...edge, guide: { ...edge.guide, photo: guide.photo } } : edge),
+  } } };
+  const detached = must(attachEdgePhoto(shared, 'DJN-E001', photo('dd'), { retainId: true }));
+  expect(detached.assetId).not.toBe(first.assetId);
+  expect(detached.ws.draft.data.edges[1]!.guide.photo).toEqual(guide.photo);
+  expect(detached.ws.files.has(`assets/${first.assetId}.jpg`)).toBe(true);
+});

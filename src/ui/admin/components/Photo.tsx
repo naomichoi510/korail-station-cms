@@ -63,13 +63,16 @@ export function checkPhotoFile(f: { type: string; size: number }): string | null
 }
 
 /** Figma `Photo Upload Modal` — 제목·부제·드롭존·안내 3줄·취소/적용 */
-export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, onApply, guide = false }: {
-  title?: string; subtitle: string; onCancel: () => void; onApply: (file: File) => void | string | Promise<void | string>; guide?: boolean;
+export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, onApply, guide = false, autoOptimize = false, arrowReference }: {
+  title?: string; subtitle: string; onCancel: () => void; onApply: (file: File, keepArrow: boolean) => void | string | Promise<void | string>; guide?: boolean;
+  autoOptimize?: boolean; arrowReference?: string | undefined;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [keepArrow, setKeepArrow] = useState(false);
+  const [newPreview, setNewPreview] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -79,10 +82,16 @@ export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, 
     return () => dialog?.close();
   }, []);
 
+  useEffect(() => () => {
+    if (newPreview) URL.revokeObjectURL(newPreview);
+  }, [newPreview]);
+
   const pick = (f: File | undefined) => {
     if (!f || busy) return;
     // 구간 사진은 적용할 때 기존 파일 검사로 바이트와 브라우저 디코딩까지 확인합니다.
-    const problem = guide ? null : checkPhotoFile(f);
+    const problem = guide || autoOptimize ? null : checkPhotoFile(f);
+    setKeepArrow(false);
+    setNewPreview(!problem && arrowReference ? URL.createObjectURL(f) : null);
     setError(problem);
     setFile(problem ? null : f);
   };
@@ -122,13 +131,13 @@ export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, 
           <Button variant="secondary" size="m" disabled={busy} onClick={() => inputRef.current?.click()}>
             파일 선택
           </Button>
-          <input ref={inputRef} type="file" accept={guide ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp' : '.jpg,.jpeg,.png,image/jpeg,image/png'}
+          <input ref={inputRef} type="file" accept={guide || autoOptimize ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp' : '.jpg,.jpeg,.png,image/jpeg,image/png'}
             hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
           {file && <p className="dropzone__file t-label-12-medium">{file.name}</p>}
         </div>
         <div className="modal__guide t-label-12-regular">
           <p>· 권장 비율 4:3 · 1200×900px 이상</p>
-          <p>{guide ? '· JPG · PNG · WebP, 10MB 이하' : '· JPG · PNG, 5MB 이하'}</p>
+          <p>{autoOptimize ? '· JPG · PNG · WebP 원본, 32MiB 이하. 방향을 적용하고 최대 1600px로 최적화합니다.' : guide ? '· JPG · PNG · WebP, 10MB 이하' : '· JPG · PNG, 5MB 이하'}</p>
           <p>{guide ? '· 이 방향 구간의 안내에 쓰이는 사진이에요' : '· 이 사진이 웹 시설 안내 카드에 보여요'}</p>
           {error && (
             <p className="modal__error" role="alert">
@@ -136,6 +145,13 @@ export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, 
             </p>
           )}
         </div>
+        {arrowReference && newPreview && <div className="modal__guide">
+          <img src={arrowReference} alt="이전 안내 사진" width={100} />
+          <img src={newPreview} alt="선택한 새 사진" width={100} />
+          <label className="check"><input type="checkbox" checked={keepArrow} disabled={busy} onChange={e => setKeepArrow(e.target.checked)} />
+            같은 방향과 구도로 촬영한 사진입니다. 화살표 위치를 유지합니다.
+          </label>
+        </div>}
         <div className="modal__footer">
           <Button variant="secondary" size="m" disabled={busy} onClick={onCancel}>
             취소
@@ -144,7 +160,7 @@ export function PhotoUploadModal({ title = '대표 사진', subtitle, onCancel, 
             if (!file) return;
             setBusy(true);
             setError(null);
-            Promise.resolve().then(() => onApply(file)).then(problem => {
+            Promise.resolve().then(() => onApply(file, keepArrow)).then(problem => {
               if (problem) setError(problem);
             }).catch(() => setError('사진을 처리하지 못했습니다. 다시 시도해 주세요.')).finally(() => setBusy(false));
           }}>

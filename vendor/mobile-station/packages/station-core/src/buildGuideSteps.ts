@@ -1,3 +1,4 @@
+import type { StationRoutePath } from './pilot.ts'
 import type { BuildGuideSteps, GuideStep } from '../contract/v1.1/routing.types.ts'
 import { freezeGraph } from './internal/freezeGraph.ts'
 import { consumeRoute } from './routing/consumeRoute.ts'
@@ -5,7 +6,8 @@ import { checkGuideMedia } from './routing/guideMedia.ts'
 import { fail, issue } from './routing/prepare.ts'
 
 /** 방향성 간선 하나를 사진이 있는 안내 단계 하나로 변환하는 공식 v1.1 API입니다. */
-export const buildGuideSteps: BuildGuideSteps = (dataset, route, context) => {
+export const buildGuideSteps = (dataset: Parameters<BuildGuideSteps>[0], route: StationRoutePath,
+  context: Parameters<BuildGuideSteps>[2]): ReturnType<BuildGuideSteps> => {
   const consumed = consumeRoute(dataset, route, context)
   if (!consumed.ok) return consumed
   const { dataset: snapshot, route: checked, edges } = consumed.value

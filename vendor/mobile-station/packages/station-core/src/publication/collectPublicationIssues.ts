@@ -1,9 +1,10 @@
 import type { LocalizedText, PhotoRef, Reviewable, StationDatasetContent } from '../../contract/v1.1/types.ts'
 import type { Issue, IssueCode } from '../contract.ts'
+import { DJN_PLACEHOLDER } from '../pilot.ts'
 import { normalizeIssues } from '../issues.ts'
 
 /** inspectDraft의 구조·참조 검사를 통과한 내부 사본만 전달합니다. */
-export function collectPublicationIssues(data: StationDatasetContent): Issue[] {
+export function collectPublicationIssues(data: StationDatasetContent, pilot = false): Issue[] {
   const issues: Issue[] = []
   function add(code: IssueCode, path: string, recordId: string): void {
     issues.push({ code, severity: 'error', path, recordId })
@@ -54,9 +55,9 @@ export function collectPublicationIssues(data: StationDatasetContent): Issue[] {
     const path = `/data/edges/${i}`
     review(row, path, row.id)
     const cost = row.distanceMeters
-    if (cost === null) add('approval.cost', `${path}/distanceMeters`, row.id)
-    else {
-      if (cost.source !== 'survey' && cost.source !== 'scaledMap') add('approval.cost', `${path}/distanceMeters/source`, row.id)
+    if (cost === null && !pilot) add('approval.cost', `${path}/distanceMeters`, row.id)
+    else if (cost !== null) {
+      if (cost.source !== 'survey' && cost.source !== 'scaledMap' && !(pilot && cost.source === 'estimate')) add('approval.cost', `${path}/distanceMeters/source`, row.id)
       if (cost.evidenceRef === null || !cost.evidenceRef.trim()) add('approval.evidence', `${path}/distanceMeters/evidenceRef`, row.id)
     }
     const guidePath = `${path}/guide`
@@ -93,6 +94,19 @@ export function collectPublicationIssues(data: StationDatasetContent): Issue[] {
     if (row.usageApproval.status !== 'approved') add('approval.usage', `${path}/usageApproval`, row.id)
     // approved evidenceRef와 종류/MIME/메타데이터/카탈로그는 앞 구조 단계에서 검사합니다.
   })
+  if (pilot) {
+    if (!data.qrLocations.length || !data.destinations.length || !data.edges.length) add('approval.target-empty', '/data', data.station.id)
+    const offered = new Set(data.navigationEntries.flatMap(entry => entry.target.kind === 'destinations' ? entry.target.destinationIds : []))
+    data.destinations.forEach((destination, i) => {
+      if (!offered.has(destination.id)) add('approval.target-empty', `/data/destinations/${i}`, destination.id)
+    })
+    data.qrLocations.forEach((qr, i) => {
+      if (qr.status !== 'active') add('approval.verification', `/data/qrLocations/${i}/status`, qr.id)
+    })
+    data.assets.forEach((asset, i) => {
+      if (asset.source === 'synthetic' || asset.contentHash === DJN_PLACEHOLDER) add('approval.usage', `/data/assets/${i}`, asset.id)
+    })
+  }
   const sorted = normalizeIssues(issues)
   if (sorted === null) throw new Error('internal-publication-diagnostics')
   return sorted
