@@ -3,6 +3,9 @@ import { exportStationZip } from '../exchange/stationZip';
 import { testAssetUrl } from '../data/testStation';
 import { cloudRevision, boundedBody } from '../../vendor/mobile-station/src/cloud/protocol.ts';
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
+const API_TIMEOUT_MS = 10_000;
+const DRAFT_TRANSFER_TIMEOUT_MS = 120_000;
+const savingDrafts = new Set<string>();
 
 export interface ReleaseStatus {
   canWrite: boolean;
@@ -20,11 +23,20 @@ export interface SavedRevision { revision: string; updatedAt: string }
 export function createStationCloudClient(origin: string, fetcher: typeof fetch = fetch) {
   const url = new URL(origin);
   if (url.origin !== origin || (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname)))) throw Error('invalid-cloud-origin');
-  async function request(station: string, action: string, init: RequestInit = {}) {
+  async function request<T>(station: string, action: string, read: (response: Response) => Promise<T>,
+    init: RequestInit = {}, timeoutMs = API_TIMEOUT_MS): Promise<T> {
     if (!/^[A-Z][A-Z0-9]{0,15}$/.test(station) || !/^(current|draft|release|revisions\/[a-f0-9]{64}\/(validate|publication-requests|package|media-review|control-review|publish|rollback))$/.test(action)) throw Error('invalid-cloud-request');
-    const response = await fetcher(`${origin}/api/admin/stations/${station}/${action}`, { ...init, credentials: 'include', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000) });
-    if (!response.ok) throw Error(`cloud-http-${response.status}`);
-    return response;
+    const signal = AbortSignal.timeout(timeoutMs);
+    try {
+      const response = await fetcher(`${origin}/api/admin/stations/${station}/${action}`, { ...init, credentials: 'include', redirect: 'error', cache: 'no-store', signal });
+      if (!response.ok) throw Error(`cloud-http-${response.status}`);
+      const value = await read(response);
+      signal.throwIfAborted();
+      return value;
+    } catch (error) {
+      if (signal.aborted) throw Error('cloud-timeout', { cause: error });
+      throw error;
+    }
   }
   function pointer(input: unknown, station: string): SavedRevision {
     if (!input || typeof input !== 'object' || Reflect.get(input, 'protocol') !== 'station-cloud-v1' || Reflect.get(input, 'stationId') !== station
@@ -32,8 +44,8 @@ export function createStationCloudClient(origin: string, fetcher: typeof fetch =
     return { revision: Reflect.get(input, 'revision') as string, updatedAt: Reflect.get(input, 'updatedAt') as string };
   }
   async function json(station: string, action: string, init?: RequestInit): Promise<unknown> {
-    const result = await request(station, action, init);
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBody(result.body, 5 * 1024 * 1024))) as unknown;
+    return request(station, action, async response =>
+      JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBody(response.body, 5 * 1024 * 1024))) as unknown, init);
   }
   function post(method: 'PUT' | 'POST', body: unknown, options: Record<string, string> = {}): RequestInit {
     return { method, headers: { 'Content-Type': 'application/json', 'X-Station-Intent': 'cloud-save', ...options }, body: JSON.stringify(body) };
@@ -45,48 +57,55 @@ export function createStationCloudClient(origin: string, fetcher: typeof fetch =
   }
   return {
     async current(station: string): Promise<SavedRevision | null> {
-      try { return pointer(await (await request(station, 'current')).json(), station); }
+      try { return pointer(await request(station, 'current', response => response.json()), station); }
       catch (error) { if (error instanceof Error && error.message === 'cloud-http-404') return null; throw error; }
     },
     async downloadDraft(station: string, revision: string): Promise<Uint8Array> {
-      const response = await request(station, `revisions/${revision}/package`);
-      if (response.headers.get('content-type') !== 'application/zip' || !response.body) throw Error('invalid-cloud-archive');
-      const reader = response.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let length = 0;
-      try {
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          length += value.byteLength;
-          if (length > MAX_ARCHIVE_BYTES) throw Error('cloud-size-limit');
-          chunks.push(value);
+      return request(station, `revisions/${revision}/package`, async response => {
+        if (response.headers.get('content-type') !== 'application/zip' || !response.body) throw Error('invalid-cloud-archive');
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let length = 0;
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            length += value.byteLength;
+            if (length > MAX_ARCHIVE_BYTES) throw Error('cloud-size-limit');
+            chunks.push(value);
+          }
+        } finally {
+          void reader.cancel().catch(() => undefined);
+          reader.releaseLock();
         }
-      } finally {
-        void reader.cancel().catch(() => undefined);
-        reader.releaseLock();
-      }
-      const archive = new Uint8Array(length);
-      let offset = 0;
-      for (const chunk of chunks) {
-        archive.set(chunk, offset);
-        offset += chunk.length;
-      }
-      return archive;
+        const archive = new Uint8Array(length);
+        let offset = 0;
+        for (const chunk of chunks) {
+          archive.set(chunk, offset);
+          offset += chunk.length;
+        }
+        return archive;
+      }, {}, DRAFT_TRANSFER_TIMEOUT_MS);
     },
     async save(ws: StationWorkspace, expected: string | null): Promise<SavedRevision> {
       if (expected !== null && !/^[a-f0-9]{64}$/.test(expected)) throw Error('invalid-revision');
       const station = ws.draft.data.station.id;
-      if (ws.draft.data.assets.some(a => a.source !== 'synthetic' && a.usageApproval.status !== 'approved')) throw Error('media-rights-required');
-      const archive = await exportStationZip(ws, async a => {
-        const path = station === 'TEST' ? testAssetUrl(a.path) : null;
-        if (!path) return null;
-        const response = await fetcher(path); return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
-      });
-      if (archive.byteLength > MAX_ARCHIVE_BYTES) throw Error('cloud-size-limit');
-      const response = await request(station, 'draft', { method: 'PUT', headers: { 'Content-Type': 'application/zip', 'X-Station-Intent': 'cloud-save', ...(expected ? { 'If-Match': `"${expected}"` } : { 'If-None-Match': '*' }) }, body: Uint8Array.from(archive) });
-      const body: unknown = await response.json();
-      return pointer(body && typeof body === 'object' ? Reflect.get(body, 'pointer') : null, station);
+      const key = `${origin}/${station}`;
+      if (savingDrafts.has(key)) throw Error('cloud-save-in-progress');
+      savingDrafts.add(key);
+      try {
+        if (ws.draft.data.assets.some(a => a.source !== 'synthetic' && a.usageApproval.status !== 'approved')) throw Error('media-rights-required');
+        const archive = await exportStationZip(ws, async a => {
+          const path = station === 'TEST' ? testAssetUrl(a.path) : null;
+          if (!path) return null;
+          const response = await fetcher(path); return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+        });
+        if (archive.byteLength > MAX_ARCHIVE_BYTES) throw Error('cloud-size-limit');
+        const body: unknown = await request(station, 'draft', response => response.json(), {
+          method: 'PUT', headers: { 'Content-Type': 'application/zip', 'X-Station-Intent': 'cloud-save', ...(expected ? { 'If-Match': `"${expected}"` } : { 'If-None-Match': '*' }) }, body: Uint8Array.from(archive),
+        }, DRAFT_TRANSFER_TIMEOUT_MS);
+        return pointer(body && typeof body === 'object' ? Reflect.get(body, 'pointer') : null, station);
+      } finally { savingDrafts.delete(key); }
     },
     async release(station: string): Promise<ReleaseStatus> {
       const data = await json(station, 'release');
@@ -120,7 +139,9 @@ export function createStationCloudClient(origin: string, fetcher: typeof fetch =
       return saved;
     },
     async requestPublication(station: string, revision: string) {
-      return (await request(station, `revisions/${revision}/publication-requests`, { method: 'POST', headers: { 'X-Station-Intent': 'cloud-save' } })).json() as Promise<{ status: string; publicationReady: false }>;
+      return request(station, `revisions/${revision}/publication-requests`,
+        response => response.json() as Promise<{ status: string; publicationReady: false }>,
+        { method: 'POST', headers: { 'X-Station-Intent': 'cloud-save' } });
     },
   };
 }
