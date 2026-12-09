@@ -4,7 +4,8 @@ import { deleteCategory, deleteDestination, deleteNavigationEntry, deleteQr, sav
 import { missingLocalizedText, missingLocationText } from '../../domain/editor/requiredLocationText';
 import { fail, type CommandResult, type Data, type StationWorkspace } from '../../domain/editor/state';
 import { attachArrivalPhoto, updateArrivalPhoto } from '../../domain/editor/photos';
-import { browserDecode, inspectRasterFile } from '../../exchange/rasterFile';
+import { prepareStationPhoto } from '../../exchange/pilotPhoto';
+import { djnPilotEnabled } from '../../cloud/pilotUi';
 import { Button } from './components/Button';
 import { ConfirmDeleteModal } from './components/ConfirmDelete';
 import { NodeDropdown } from './components/Dropdown';
@@ -232,11 +233,11 @@ export function LiveMenuDetails({ ws, apply, entry, categoryId, transport, asset
     setConfirming(false);
   }
   async function pickPhoto(file: File, id: string) {
-    const result = await inspectRasterFile(file, browserDecode);
+    const result = await prepareStationPhoto(file, ws.draft.data.station.id);
     if (!result.ok) return result.problems.join(' ');
     if (!apply(attachArrivalPhoto(ws, id, {
       ...result, bytes: new Blob([Uint8Array.from(result.bytes)], { type: result.mimeType }),
-    }))) return '도착 사진을 적용하지 못했습니다.';
+    }, djnPilotEnabled && ws.draft.data.station.id === 'DJN'))) return '도착 사진을 적용하지 못했습니다.';
     setPhotoId(null);
   }
 
@@ -311,7 +312,7 @@ export function LiveMenuDetails({ ws, apply, entry, categoryId, transport, asset
     </> : <p>이 메뉴는 {entry.target.kind === 'tool' ? '도구' : entry.target.kind === 'content' ? '안내 콘텐츠' : '준비 중'} 유형입니다.</p>}
     {operations}
     {photoDestination && <PhotoUploadModal title="도착 사진" subtitle={`${photoDestination.name.ko} · ${photoDestination.id}`}
-      onApply={file => pickPhoto(file, photoDestination.id)} onCancel={() => setPhotoId(null)} />}
+      onApply={file => pickPhoto(file, photoDestination.id)} autoOptimize={djnPilotEnabled && ws.draft.data.station.id === 'DJN'} onCancel={() => setPhotoId(null)} />}
     {confirming && <ConfirmDeleteModal title={`연결 ${selectedIds.length}개를 해제할까요?`} onConfirm={unlink} onCancel={() => setConfirming(false)} />}
   </section>;
 }

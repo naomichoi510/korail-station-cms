@@ -5,7 +5,7 @@ export const CLOUD_MAX_BYTES = 32 * 1024 * 1024
 export interface CloudPointer { protocol: typeof CLOUD_PROTOCOL; stationId: string; revision: string; updatedAt: string }
 export interface CloudAsset { id: string; path: string; revision: string; contentHash: string; byteLength: number; mimeType: string }
 export interface CloudManifest { protocol: typeof CLOUD_PROTOCOL; kind: 'draft' | 'published'; stationId: string; revision: string;
-  documentHash: string; archiveHash: string | null; assets: CloudAsset[]; savedAt: string }
+  documentHash: string; archiveHash: string | null; assets: CloudAsset[]; savedAt: string; pilotUntil?: string }
 export function cloudRevision(value: unknown): value is string { return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) }
 export function canonical(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
@@ -16,14 +16,14 @@ export async function sha256(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes))), b => b.toString(16).padStart(2, '0')).join('')
 }
 export const jsonBytes = (value: unknown) => new TextEncoder().encode(canonical(value))
-export async function boundedBody(body: ReadableStream<Uint8Array> | null, maximum: number): Promise<Uint8Array> {
+export async function boundedBody(body: ReadableStream<Uint8Array> | null, maximum: number, timeoutMs = 10_000): Promise<Uint8Array> {
   if (!body) throw Error('empty-body')
   const reader = body.getReader(), chunks: Uint8Array[] = []; let count = 0
-  const timer = setTimeout(() => { void reader.cancel().catch(() => {}) }, 10_000), started = Date.now()
+  const timer = setTimeout(() => { void reader.cancel().catch(() => {}) }, timeoutMs), started = Date.now()
   try {
     while (true) {
       const { done, value } = await reader.read()
-      if (Date.now() - started >= 10_000) throw Error('body-timeout')
+      if (Date.now() - started >= timeoutMs) throw Error('body-timeout')
       if (done) break
       count += value.byteLength; if (count > maximum) throw Error('body-limit'); chunks.push(value)
     }

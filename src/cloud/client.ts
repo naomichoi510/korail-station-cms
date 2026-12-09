@@ -13,6 +13,7 @@ export interface ReleaseStatus {
   publicationEnabled: boolean;
   publishedRevision: string | null;
   history: string[];
+  pilotUntil?: string;
 }
 type ProofKind = 'media-review' | 'control-review';
 export type CloudReview = { etag: string | null; review: Record<string, unknown> | null };
@@ -20,7 +21,7 @@ const object = (value: unknown): value is Record<string, unknown> => Boolean(val
 
 export interface SavedRevision { revision: string; updatedAt: string }
 /** 출처는 빌드 설정으로만 지정합니다. Secret이나 서비스 모드를 UI로 받지 않습니다. */
-export function createStationCloudClient(origin: string, fetcher: typeof fetch = fetch) {
+export function createStationCloudClient(origin: string, fetcher: typeof fetch = fetch, pilot = false) {
   const url = new URL(origin);
   if (url.origin !== origin || (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname)))) throw Error('invalid-cloud-origin');
   async function request<T>(station: string, action: string, read: (response: Response) => Promise<T>,
@@ -28,7 +29,7 @@ export function createStationCloudClient(origin: string, fetcher: typeof fetch =
     if (!/^[A-Z][A-Z0-9]{0,15}$/.test(station) || !/^(current|draft|release|revisions\/[a-f0-9]{64}\/(validate|publication-requests|package|media-review|control-review|publish|rollback))$/.test(action)) throw Error('invalid-cloud-request');
     const signal = AbortSignal.timeout(timeoutMs);
     try {
-      const response = await fetcher(`${origin}/api/admin/stations/${station}/${action}`, { ...init, credentials: 'include', redirect: 'error', cache: 'no-store', signal });
+      const response = await fetcher(`${origin}/api/admin/stations/${station}${pilot ? '/pilot' : ''}/${action}`, { ...init, credentials: 'include', redirect: 'error', cache: 'no-store', signal });
       if (!response.ok) throw Error(`cloud-http-${response.status}`);
       const value = await read(response);
       signal.throwIfAborted();
@@ -90,7 +91,7 @@ export function createStationCloudClient(origin: string, fetcher: typeof fetch =
     async save(ws: StationWorkspace, expected: string | null): Promise<SavedRevision> {
       if (expected !== null && !/^[a-f0-9]{64}$/.test(expected)) throw Error('invalid-revision');
       const station = ws.draft.data.station.id;
-      const key = `${origin}/${station}`;
+      const key = `${origin}/${station}/${pilot ? 'pilot' : 'draft'}`;
       if (savingDrafts.has(key)) throw Error('cloud-save-in-progress');
       savingDrafts.add(key);
       try {
@@ -113,7 +114,8 @@ export function createStationCloudClient(origin: string, fetcher: typeof fetch =
         typeof data.publicationEnabled !== 'boolean' || (data.publishedRevision !== null && !cloudRevision(data.publishedRevision)) ||
         !Array.isArray(data.history) || !data.history.every(cloudRevision)) throw Error('invalid-release-status');
       return { canWrite: data.canWrite, canPublish: data.canPublish, publicationEnabled: data.publicationEnabled,
-        publishedRevision: data.publishedRevision, history: data.history };
+        publishedRevision: data.publishedRevision, history: data.history,
+        ...(typeof data.pilotUntil === 'string' ? { pilotUntil: data.pilotUntil } : {}) };
     },
     async validate(station: string, revision: string) {
       const result = await json(station, `revisions/${revision}/validate`, post('POST', {}));
@@ -122,7 +124,8 @@ export function createStationCloudClient(origin: string, fetcher: typeof fetch =
       }
       const issues = result.report.issues.flatMap(issue =>
         object(issue) && typeof issue.code === 'string' && typeof issue.path === 'string' ? [`${issue.code} · ${issue.path}`] : []);
-      return { ready: result.publicationReady === true, mediaReady: result.mediaReady === true, controlReady: result.controlReady === true, issues };
+      return { ready: result.publicationReady === true, mediaReady: result.mediaReady === true, controlReady: result.controlReady === true,
+        pathsReady: result.pathsReady !== false, pixelReady: result.pixelReady !== false, bytesReady: result.bytesReady !== false, issues };
     },
     async review(station: string, revision: string, kind: ProofKind) {
       return readReview(await json(station, `revisions/${revision}/${kind}`));

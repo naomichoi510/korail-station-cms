@@ -26,11 +26,11 @@ function touchGuide(edge: DirectedEdge, guidePatch: Partial<DirectedEdge['guide'
   return { ...edge, guide };
 }
 
-function newPhotoAsset(ws: StationWorkspace, photo: PhotoInput, kind: 'guidePhoto' | 'arrivalPhoto') {
+function newPhotoAsset(ws: StationWorkspace, photo: PhotoInput, kind: 'guidePhoto' | 'arrivalPhoto', previous?: Asset) {
   const data = ws.draft.data;
   const stationId = data.station.id;
   const issued = nextObjectId(stationId, 'A', data.assets.map((a) => a.id), ws.meta.issuedMax.A);
-  const assetId = issued.id;
+  const assetId = previous?.id ?? issued.id;
   const asset: Asset = {
     id: assetId,
     path: `assets/${assetId}.${photo.ext}`,
@@ -42,14 +42,29 @@ function newPhotoAsset(ws: StationWorkspace, photo: PhotoInput, kind: 'guidePhot
     mimeType: photo.mimeType,
     width: photo.width,
     height: photo.height,
-    revision: assetRevision(assetId),
+    revision: previous ? bumpRevision(previous.revision) : assetRevision(assetId),
     developmentOnly: true,
     verification: { ...unverified },
   };
   const files = new Map(ws.files);
+  if (previous) files.delete(previous.path);
   files.set(asset.path, photo.bytes);
-  const meta = { ...ws.meta, issuedMax: { ...ws.meta.issuedMax, A: issued.issuedMax } };
+  const meta = previous ? ws.meta : { ...ws.meta, issuedMax: { ...ws.meta.issuedMax, A: issued.issuedMax } };
   return { asset, files, meta };
+}
+
+function retainedPhoto(data: Data, existing: Asset | undefined, retainId: boolean | undefined) {
+  if (!retainId || !existing) return undefined;
+  const id = existing.id;
+  const count = data.edges.reduce((n, e) => n + Number(e.guide.photo?.assetId === id) + Number(e.guide.stepMap?.assetId === id), 0)
+    + data.destinations.filter(d => d.arrivalPhoto?.assetId === id).length
+    + data.qrLocations.filter(q => q.photo?.assetId === id).length
+    + data.floors.filter(f => f.mapAssetId === id).length;
+  return count === 1 ? existing : undefined;
+}
+
+function updatedPhotoAssets(data: Data, asset: Asset, retained?: Asset) {
+  return retained ? data.assets.map(a => a.id === retained.id ? asset : a) : [...data.assets, asset];
 }
 
 /**
@@ -58,20 +73,26 @@ function newPhotoAsset(ws: StationWorkspace, photo: PhotoInput, kind: 'guidePhot
  * - 교체 시 guide revision 갱신·검증 무효화, 화살표는 이전 사진 기준이므로 제거, alt는 유지(다시 확인 필요).
  * - 같은 바이트(해시 동일)면 아무것도 바꾸지 않습니다.
  */
-export function attachEdgePhoto(ws: StationWorkspace, edgeId: string, photo: PhotoInput): CommandResult<{ ws: StationWorkspace; assetId: string; replaced: boolean; arrowRemoved: boolean }> {
+export function attachEdgePhoto(ws: StationWorkspace, edgeId: string, photo: PhotoInput, options: { retainId?: boolean; keepArrow?: boolean } = {}): CommandResult<{ ws: StationWorkspace; assetId: string; replaced: boolean; arrowRemoved: boolean }> {
   const data = ws.draft.data;
   const edge = data.edges.find((e) => e.id === edgeId);
   if (!edge) return fail('구간을 찾을 수 없습니다.');
   const current = edge.guide.photo ? data.assets.find((a) => a.id === edge.guide.photo!.assetId) : undefined;
   if (current && current.contentHash === photo.contentHash) return ok({ ws, assetId: current.id, replaced: false, arrowRemoved: false });
 
-  const { asset, files, meta } = newPhotoAsset(ws, photo, 'guidePhoto');
+  const retained = retainedPhoto(data, current, options.retainId);
+  const { asset, files, meta } = newPhotoAsset(ws, photo, 'guidePhoto', retained);
   const assetId = asset.id;
   const ref: PhotoRef = { assetId, assetRevision: asset.revision, alt: edge.guide.photo?.alt ?? { ko: '', en: '' } };
-  const arrowRemoved = edge.guide.arrow !== null;
-  const nextEdge = touchGuide(edge, { photo: ref, arrow: null });
-  let next: Data = { ...data, assets: [...data.assets, asset], edges: data.edges.map((e) => (e.id === edgeId ? nextEdge : e)) };
-  if (current) next = dropOrphanAssets(next, files, [current.id]);
+  const existingArrow = edge.guide.arrow;
+  const sameFrame = current?.width && current.height &&
+    Math.abs((photo.width * current.height) / (photo.height * current.width) - 1) <= 0.01;
+  const arrow = options.keepArrow && sameFrame && existingArrow
+    ? { ...existingArrow, photoRevision: asset.revision } : null;
+  const arrowRemoved = existingArrow !== null && arrow === null;
+  const nextEdge = touchGuide(edge, { photo: ref, arrow });
+  let next: Data = { ...data, assets: updatedPhotoAssets(data, asset, retained), edges: data.edges.map((e) => (e.id === edgeId ? nextEdge : e)) };
+  if (current && !retained) next = dropOrphanAssets(next, files, [current.id]);
   return ok({ ws: commit(ws, next, meta, files), assetId, replaced: current !== undefined, arrowRemoved });
 }
 
@@ -87,13 +108,14 @@ export function detachEdgePhoto(ws: StationWorkspace, edgeId: string): CommandRe
 }
 
 /** 목적지 도착 사진은 구간 사진과 구분하며 저장 시 기존 목적지 검증을 무효화합니다. */
-export function attachArrivalPhoto(ws: StationWorkspace, destinationId: string, photo: PhotoInput): CommandResult {
+export function attachArrivalPhoto(ws: StationWorkspace, destinationId: string, photo: PhotoInput, retainId = false): CommandResult {
   const data = ws.draft.data;
   const destination = data.destinations.find(item => item.id === destinationId);
   if (!destination) return fail('목적지를 찾을 수 없습니다.');
   const previous = destination.arrivalPhoto;
   if (previous && data.assets.find(asset => asset.id === previous.assetId)?.contentHash === photo.contentHash) return ok(ws);
-  const { asset, files, meta } = newPhotoAsset(ws, photo, 'arrivalPhoto');
+  const retained = retainedPhoto(data, data.assets.find(a => a.id === previous?.assetId), retainId);
+  const { asset, files, meta } = newPhotoAsset(ws, photo, 'arrivalPhoto', retained);
   const ref = { assetId: asset.id, assetRevision: asset.revision, alt: previous?.alt ?? { ko: '', en: '' } };
   const destinations = data.destinations.map(item => item === destination ? {
     ...item, arrivalPhoto: ref, revision: bumpRevision(item.revision), verification: { ...unverified },
