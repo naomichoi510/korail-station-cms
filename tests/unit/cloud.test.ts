@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createStationCloudClient } from '../../src/cloud/client';
 import { importStationZip } from '../../src/exchange/stationZip';
 import { readFileSync } from 'node:fs';
@@ -38,5 +38,128 @@ describe('독립 클라우드 클라이언트', () => {
     const client = createStationCloudClient('http://127.0.0.1', async () => { calls++; return new Response('{}'); });
     await expect(client.save(workspace, revision)).rejects.toThrow('media-rights-required');
     expect(calls).toBe(0); expect(JSON.stringify(workspace.draft)).toBe(before);
+  });
+});
+
+describe('클라우드 요청 제한시간', () => {
+  const origin = 'http://127.0.0.1';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('시간 초과', 'TimeoutError')), ms);
+      return controller.signal;
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  async function workspace() {
+    const result = await importStationZip(new Uint8Array(readFileSync('contract/v1.1/mock-station.zip')), { parser: new DOMParser() });
+    if (!result.ok) throw Error(result.problems.join(', '));
+    return result.ws;
+  }
+
+  function delayedResponse(signal: AbortSignal, delay: number, response: Response): Promise<Response> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve(response), delay);
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      }, { once: true });
+    });
+  }
+
+  function delayedArchive(signal: AbortSignal, delay: number): Response {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const timer = setTimeout(() => {
+          controller.enqueue(new Uint8Array([1, 2, 3]));
+          controller.close();
+        }, delay);
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          controller.error(new DOMException('응답 본문 중단', 'AbortError'));
+        }, { once: true });
+      },
+    });
+    return new Response(body, { headers: { 'Content-Type': 'application/zip' } });
+  }
+
+  it('11초 이후 ZIP 저장에 성공하고 별도 클라이언트의 동시 저장은 전송하지 않는다', async () => {
+    const ws = await workspace();
+    const started = Promise.withResolvers<void>();
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+      started.resolve();
+      expect(init?.method).toBe('PUT');
+      expect(new Headers(init?.headers).get('If-Match')).toBe(`"${revision}"`);
+      return delayedResponse(init!.signal!, 11_000, Response.json({ pointer }));
+    });
+    const first = createStationCloudClient(origin, fetcher).save(ws, revision);
+    const checked = expect(first).resolves.toEqual({ revision, updatedAt: pointer.updatedAt });
+    await expect(createStationCloudClient(origin, fetcher).save(ws, revision)).rejects.toThrow('cloud-save-in-progress');
+    await started.promise;
+    expect(AbortSignal.timeout).toHaveBeenCalledExactlyOnceWith(120_000);
+    await vi.advanceTimersByTimeAsync(11_000);
+    await checked;
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('ZIP 저장은 120초에서 시간 초과로 끝나고 자동 재시도 없이 잠금을 해제한다', async () => {
+    const ws = await workspace();
+    const started = Promise.withResolvers<void>();
+    const fetcher = vi.fn<typeof fetch>()
+      .mockImplementationOnce(async (_url, init) => {
+        started.resolve();
+        return delayedResponse(init!.signal!, 121_000, Response.json({ pointer }));
+      })
+      .mockResolvedValueOnce(new Response(null, { status: 409 }));
+    const result = createStationCloudClient(origin, fetcher).save(ws, revision);
+    const rejected = expect(result).rejects.toThrow('cloud-timeout');
+    await started.promise;
+    const signal = fetcher.mock.calls[0]?.[1]?.signal;
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await rejected;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await expect(createStationCloudClient(origin, fetcher).save(ws, revision)).rejects.toThrow('cloud-http-409');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('ZIP 다운로드는 헤더 이후 느린 응답 본문에도 120초를 적용한다', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockImplementationOnce(async (_url, init) => delayedArchive(init!.signal!, 11_000))
+      .mockImplementationOnce(async (_url, init) => delayedArchive(init!.signal!, 121_000));
+    const client = createStationCloudClient(origin, fetcher);
+    const success = expect(client.downloadDraft('TEST', revision)).resolves.toEqual(new Uint8Array([1, 2, 3]));
+    await vi.advanceTimersByTimeAsync(11_000);
+    await success;
+    const failure = expect(client.downloadDraft('TEST', revision)).rejects.toThrow('cloud-timeout');
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(fetcher.mock.calls[1]?.[1]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await failure;
+    expect(vi.mocked(AbortSignal.timeout).mock.calls).toEqual([[120_000], [120_000]]);
+  });
+
+  it('현재 revision과 소규모 요청은 10초를 유지하고 연결 오류와 구분한다', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockImplementationOnce(async (_url, init) => delayedResponse(init!.signal!, 11_000, Response.json(pointer)))
+      .mockImplementationOnce(async (_url, init) => delayedResponse(init!.signal!, 11_000, Response.json({})))
+      .mockRejectedValueOnce(new TypeError('network failed'));
+    const client = createStationCloudClient(origin, fetcher);
+    const current = expect(client.current('TEST')).rejects.toThrow('cloud-timeout');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await current;
+    const review = expect(client.requestPublication('TEST', revision)).rejects.toThrow('cloud-timeout');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await review;
+    await expect(client.current('TEST')).rejects.toThrow('network failed');
+    expect(vi.mocked(AbortSignal.timeout).mock.calls).toEqual([[10_000], [10_000], [10_000]]);
   });
 });

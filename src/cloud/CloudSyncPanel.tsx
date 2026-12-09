@@ -14,6 +14,9 @@ const messages = {
   saved: '클라우드에 저장했습니다. 운영 게시 미승인입니다.',
   conflict: '다른 편집자가 먼저 저장했습니다. 로컬 ZIP을 보존하고 최신 서버 ZIP과 비교하세요.',
   rights: '새 사진·지도의 사용 권한 승인이 필요해 업로드를 차단했습니다. 로컬 데이터와 이전 서버 버전은 유지됩니다. 실제 자료를 합성 자료로 자동 변경하지 않습니다.',
+  timeout: '클라우드 요청 시간이 초과되었습니다. 현재 서버 revision을 다시 확인하세요.',
+  uploadTimeout: 'ZIP 저장 요청 시간이 초과되었습니다. 서버에 이미 저장됐을 수 있습니다. 현재 revision을 다시 확인하고 서버 ZIP과 비교한 뒤 저장 여부를 판단하세요.',
+  saveInProgress: '같은 역사의 클라우드 저장이 진행 중입니다. 완료 후 현재 revision을 다시 확인하세요.',
   error: '클라우드 연결 또는 서버 응답을 확인하지 못했습니다. 로컬 데이터는 유지됩니다.',
   authentication: 'Cloudflare Access 로그인 또는 이 역사에 대한 관리자 권한을 확인하세요.',
   requesting: '게시 검사를 요청하는 중입니다.',
@@ -25,6 +28,8 @@ type CloudStatus = keyof typeof messages;
 
 function errorStatus(error: unknown): CloudStatus {
   switch (error instanceof Error ? error.message : '') {
+    case 'cloud-timeout': return 'timeout';
+    case 'cloud-save-in-progress': return 'saveInProgress';
     case 'cloud-http-409': return 'conflict';
     case 'media-rights-required': return 'rights';
     case 'cloud-http-401':
@@ -42,6 +47,7 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
   const [acknowledged, setAcknowledged] = useState<string | null>(null);
   const [downloaded, setDownloaded] = useState<string | null>(null);
   const generation = useRef<object>({});
+  const saveRunning = useRef(false);
   const station = workspace.draft.data.station.id;
 
   useEffect(() => {
@@ -85,7 +91,8 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
   const comparable = saved && savedWorkspace === null;
   const savable = ['ready', 'saved', 'blocked', 'requested', 'rights'].includes(status) && (!comparable || acknowledged === saved.revision);
   async function save() {
-    if (!origin || !savable) return;
+    if (!origin || !savable || saveRunning.current) return;
+    saveRunning.current = true;
     const captured = workspace;
     const request = (generation.current = {});
     setStatus('saving');
@@ -98,13 +105,14 @@ export function CloudSyncPanel({ workspace }: { workspace: StationWorkspace }) {
     } catch (error) {
       if (request !== generation.current) return;
       const failure = errorStatus(error);
-      if (failure === 'conflict') {
+      if (failure === 'conflict' || failure === 'timeout' || failure === 'saveInProgress') {
         setSavedWorkspace(null);
         setAcknowledged(null);
         setDownloaded(null);
       }
-      setStatus(failure);
-    }
+      if (failure === 'timeout' || failure === 'saveInProgress') setSaved(null);
+      setStatus(failure === 'timeout' ? 'uploadTimeout' : failure);
+    } finally { saveRunning.current = false; }
   }
 
   async function publication() {

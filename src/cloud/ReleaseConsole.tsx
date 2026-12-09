@@ -19,6 +19,7 @@ function submitted(event: FormEvent<HTMLFormElement>) {
 
 function labelError(error: unknown) {
   const message = error instanceof Error ? error.message : '';
+  if (message === 'cloud-timeout') return '클라우드 요청 시간이 초과되었습니다. 저장 여부와 현재 서버 revision을 다시 확인하세요.';
   if (message === 'cloud-http-409') return 'revision 또는 검증 상태가 바뀌었습니다. 서버 상태를 다시 확인하세요.';
   if (message === 'cloud-http-401' || message === 'cloud-http-403') return 'Access 로그인, 역사 권한 및 게시자 권한을 확인하세요.';
   if (message === 'cloud-http-422') return '검증 입력이나 보관 자료를 서버가 거부했습니다. 근거 코드, 시각과 통행 확인 범위를 확인하세요.';

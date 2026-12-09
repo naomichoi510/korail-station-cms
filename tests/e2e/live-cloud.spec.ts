@@ -74,3 +74,74 @@ test('서버 revision ZIP 복원 준비·비교·충돌 보호 및 인증 실패
   await expect(cloud.getByRole('status')).toContainText('게시 필수 조건을 충족하지 못했습니다.');
   expect(put).toBe(2);
 });
+
+test('ZIP 저장 시간 초과 후 최신 revision 비교 전까지 재저장하지 않습니다', async ({ page }) => {
+  let uploads = 0;
+  let currentReads = 0;
+  const committed = { ...pointer, revision: 'b'.repeat(64) };
+  await page.addInitScript(() => {
+    const nativeTimeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = ms => {
+      if (ms !== 120_000) return nativeTimeout(ms);
+      const controller = new AbortController();
+      window.addEventListener('test-draft-timeout', () => {
+        controller.abort(new DOMException('시간 초과', 'TimeoutError'));
+      }, { once: true });
+      return controller.signal;
+    };
+  });
+  const finishResponse = Promise.withResolvers<void>();
+  await page.route(endpoint, async route => {
+    const request = route.request();
+    const headers = { 'Access-Control-Allow-Origin': request.headers().origin ?? '', 'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, If-Match, X-Station-Intent' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (request.url().endsWith('/TEST/current')) {
+      currentReads++;
+      return route.fulfill({ json: uploads === 0 ? pointer : committed, headers });
+    }
+    if (request.url().endsWith('/package')) return route.fulfill({ body: buffer, contentType: 'application/zip', headers });
+    if (request.url().endsWith('/TEST/draft') && request.method() === 'PUT') {
+      uploads++;
+      expect(request.headers()['if-match']).toBe(`"${revision}"`);
+      await finishResponse.promise;
+      return route.abort().catch(() => undefined);
+    }
+    return route.fulfill({ status: 403, headers });
+  });
+
+  try {
+    await openTestStation(page);
+    const cloud = page.getByTestId('cloud-sync-panel');
+    const save = cloud.getByRole('button', { name: '클라우드에 저장' });
+    const refresh = cloud.getByRole('button', { name: '현재 revision 다시 확인' });
+    const zip = cloud.getByRole('button', { name: '서버 ZIP 내려받기' });
+    const compare = cloud.getByRole('checkbox', { name: /서버 ZIP과 비교/ });
+    await expect(cloud.getByTestId('saved-cloud-revision')).toContainText(revision);
+    const download = page.waitForEvent('download');
+    await zip.click();
+    await download;
+    await compare.check();
+    await save.click();
+    await expect.poll(() => uploads).toBe(1);
+    const readsBeforeTimeout = currentReads;
+    await expect(save).toBeDisabled();
+    await page.evaluate(() => window.dispatchEvent(new Event('test-draft-timeout')));
+    await expect(cloud.getByRole('status')).toContainText('ZIP 저장 요청 시간이 초과되었습니다');
+    await expect(cloud.getByRole('status')).toContainText('서버에 이미 저장됐을 수 있습니다');
+    await expect(save).toBeDisabled();
+    await expect(zip).toBeDisabled();
+    await expect(compare).toHaveCount(0);
+    expect(currentReads).toBe(readsBeforeTimeout);
+    expect(uploads).toBe(1);
+    await refresh.click();
+    await expect(cloud.getByTestId('saved-cloud-revision')).toContainText(committed.revision);
+    await expect(save).toBeDisabled();
+    await expect(compare).not.toBeChecked();
+    await expect(compare).toBeDisabled();
+    expect(currentReads).toBe(readsBeforeTimeout + 1);
+    expect(uploads).toBe(1);
+  } finally {
+    finishResponse.resolve();
+  }
+});
