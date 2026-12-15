@@ -11,8 +11,8 @@ import { createStation } from '../../../domain/editor/commands';
 import { HomeScreen, type FacilityStatusRow } from '../screens/HomeScreen';
 import { formatDays } from '../components/Dropdown';
 import type { ItemStatus } from '../data/itemRow';
-import { BUS_SUMMARY_COLUMNS, ExitScreen, PARKING_SUMMARY_COLUMNS, type SummarySection } from '../screens/ExitScreen';
-import { busRowsForExit, parkingRowsForExit, type ExitView } from '../data/exitView';
+import { BUS_SUMMARY_COLUMNS, ExitScreen, type SummarySection } from '../screens/ExitScreen';
+import { busRowsForExit, type ExitView } from '../data/exitView';
 import type { ItemRow } from '../data/itemRow';
 import type { DropdownOption } from '../components/Dropdown';
 import { FloorListScreen, type FloorCardView } from '../screens/FloorListScreen';
@@ -255,7 +255,7 @@ const move = <T extends { id: string }>(list: T[], ids: string[]) => ids.map((id
 function Preview() {
   const [menu, setMenu] = useState<AdminMenu>('home');
   const [stationId, setStationId] = useState('DJN');
-  const [stations, setStations] = useState([
+  const [stations, setStations] = useState<{ id: string; name: string; nameEn?: string }[]>([
     { id: 'DJN', name: '대전역' },
     { id: 'TEST', name: 'TEST 역' },
   ]);
@@ -364,16 +364,7 @@ function Preview() {
               rows: busRowsForExit(e, rows),
             },
           ];
-        if (c.type === 'parking')
-          return [
-            {
-              categoryId: c.id,
-              title: c.name,
-              columns: PARKING_SUMMARY_COLUMNS(nodeTitle),
-              photoWidth: 220,
-              rows: parkingRowsForExit(e, rows),
-            },
-          ];
+        // 주차장은 출입구와 연결하지 않음 (피그마 명세) — 출입구 화면에 표시 안 함
         return [];
       })
       .filter((sec) => sec.rows.length > 0);
@@ -560,12 +551,17 @@ function Preview() {
             if (stations.some((st) => st.id === id)) return `${id} 역이 이미 있어요.`;
             const r = createStation(id, { ko, en });
             if (!r.ok) return r.message;
-            setStations([...stations, { id, name: ko || id }]);
+            setStations([...stations, { id, name: ko || id, nameEn: en }]);
             setStationId(id);
             markChanged(`station:${id}`);
             return null;
           }}
-          onShortcut={(to) => (to === 'map' ? setMapView('list') : to === 'route' ? setRouteOpen(true) : setNotice('경로 미리보기는 경로 엔진이 완성된 뒤 연결해요.'))}
+          onRenameStation={(ko, en) => {
+            setStations(stations.map((st) => (st.id === stationId ? { ...st, name: ko, nameEn: en } : st)));
+            markChanged(`station:${stationId}`);
+            return null;
+          }}
+          onShortcut={(to) => (to === 'map' ? setMapView('list') : setRouteOpen(true))}
           operatingInfo={opInfo}
           onOperatingInfoChange={(values) => {
             const next = opInfo.map((o, i) => ({

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { DirectedEdge, Point, StationNode, ViewBox } from '../../../contract';
 import { fitViewport, mapToScreen, panBy, quantizePoint, screenToMap, zoomAt, type Size, type Viewport } from '../../../domain/coords/viewport';
-import { nodeType, nodeTypeTitle, type NodeType } from '../data/routeView';
+import { edgeDone, nodeType, nodeTypeTitle, type NodeType } from '../data/routeView';
 
 export type RouteMode = 'select' | 'addNode' | 'connect';
 
@@ -248,14 +248,14 @@ export function RouteMap(p: RouteMapProps) {
                 drawn.add(rev.id);
                 return (
                   <g key={edge.id} className={sel ? 'route-edge is-selected' : 'route-edge'}>
-                    <EdgeLine pts={pts} offset={-2.6} id={edge.id} selected={edge.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.46} />
-                    <EdgeLine pts={edgePoints(rev).map(scr)} offset={-2.6} id={rev.id} selected={rev.id === selectedEdgeId} onSelect={p.onSelectEdge} arrowAt={0.46} />
+                    <EdgeLine pts={pts} offset={-2.6} id={edge.id} selected={edge.id === selectedEdgeId} incomplete={!edgeDone(edge)} onSelect={p.onSelectEdge} arrowAt={0.46} />
+                    <EdgeLine pts={edgePoints(rev).map(scr)} offset={-2.6} id={rev.id} selected={rev.id === selectedEdgeId} incomplete={!edgeDone(rev)} onSelect={p.onSelectEdge} arrowAt={0.46} />
                   </g>
                 );
               }
               return (
                 <g key={edge.id} className={sel ? 'route-edge is-selected' : 'route-edge'}>
-                  <EdgeLine pts={pts} offset={0} id={edge.id} selected={sel} onSelect={p.onSelectEdge} arrowAt={0.5} />
+                  <EdgeLine pts={pts} offset={0} id={edge.id} selected={sel} incomplete={!edgeDone(edge)} onSelect={p.onSelectEdge} arrowAt={0.5} />
                 </g>
               );
             })}
@@ -354,7 +354,7 @@ function NodeShape({ type, x, y, big }: { type: NodeType; x: number; y: number; 
 }
 
 /** Figma `Edge` — 단방향 선 1줄 + 가운데 화살표, 양방향은 3px 간격 2줄 */
-function EdgeLine({ pts, offset, id, selected, onSelect, arrowAt }: { pts: Point[]; offset: number; id: string; selected: boolean; onSelect: (id: string) => void; arrowAt: number }) {
+function EdgeLine({ pts, offset, id, selected, incomplete, onSelect, arrowAt }: { pts: Point[]; offset: number; id: string; selected: boolean; incomplete: boolean; onSelect: (id: string) => void; arrowAt: number }) {
   const shifted = offsetLine(pts, offset);
   const line = shifted.map((q) => `${q.x},${q.y}`).join(' ');
   const a = along(shifted, arrowAt);
@@ -369,8 +369,8 @@ function EdgeLine({ pts, offset, id, selected, onSelect, arrowAt }: { pts: Point
           onSelect(id);
         }}
       />
-      <polyline points={line} className={selected ? 'route-edge__line is-selected' : 'route-edge__line'} />
-      {a && <path className="route-edge__arrow" d="M-4 -3.5L1 0L-4 3.5" transform={`translate(${a.x} ${a.y}) rotate(${a.angle})`} />}
+      <polyline points={line} className={['route-edge__line', selected && 'is-selected', incomplete && 'is-incomplete'].filter(Boolean).join(' ')} />
+      {a && <path className={incomplete ? 'route-edge__arrow is-incomplete' : 'route-edge__arrow'} d="M-4 -3.5L1 0L-4 3.5" transform={`translate(${a.x} ${a.y}) rotate(${a.angle})`} />}
     </g>
   );
 }

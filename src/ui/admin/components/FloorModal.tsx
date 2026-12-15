@@ -79,6 +79,8 @@ export function FloorModal({
   const showSvg = mode !== 'replace-plan';
   const showPlan = mode !== 'replace-svg';
   const showScale = showInfo || (workspace && mode === 'replace-svg');
+  /** 피그마 989:9115 — 원본 평면도는 선택, 새 층의 축척은 필수 (평면도가 있으면 평면도 기준으로 계산) */
+  const scaleRequired = mode === 'add';
   const initialScale = mode === 'replace-svg' ? undefined : initial?.scale;
   const [mpu, setMpu] = useState(initialScale ? String(initialScale.metersPerUnit) : '');
   const [evidenceRef, setEvidenceRef] = useState(initialScale?.evidence ?? '');
@@ -175,7 +177,8 @@ export function FloorModal({
           const errs: string[] = [];
           if ((mode === 'add' || mode === 'replace-svg') && !svg) errs.push('지도 SVG 파일을 고르세요.');
           if (mode === 'replace-plan' && !source) errs.push('평면도 파일을 고르세요.');
-          if ((mpuText || evidence) && !(Number.isFinite(Number(mpuText)) && Number(mpuText) > 0 && evidence)) errs.push('축척은 0보다 큰 수와 축척 근거를 함께 넣어 주세요.');
+          if (scaleRequired && !mpuText && !evidence) errs.push('축척(지도 1단위 = ? m)과 축척 근거를 넣어 주세요.');
+          else if ((mpuText || evidence) && !(Number.isFinite(Number(mpuText)) && Number(mpuText) > 0 && evidence)) errs.push('축척은 0보다 큰 수와 축척 근거를 함께 넣어 주세요.');
           if (errs.length) return setProblems(errs);
           const err = onSubmit({
             floorNumber: n,
@@ -265,7 +268,7 @@ export function FloorModal({
           />
           {showScale && (
             <div className="form-scale">
-              <p className="t-body-13-bold">축척</p>
+              <p className="t-body-13-bold">축척{scaleRequired && <span className="form-field__req">*</span>}</p>
               <div className="form-row">
                 <Field label="지도 1단위 = ? m" width={140}>
                   <Input name="mpu" type="number" min={0} step="any" placeholder="0.133" aria-label="지도 1단위 = ? m" value={mpu}

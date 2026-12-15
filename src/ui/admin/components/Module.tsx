@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { IconArrowRight18, IconClock20 } from '../icons';
 
-/** Figma `Module Bar` — 바로가기 카드 3개를 가로로 (간격 14) */
+/** Figma `Module Bar` — 바로가기 카드를 3칸 격자에 (간격 14). 경로 미리보기를 숨겨도 카드 폭은 그대로 */
 export function ModuleBar({ children }: { children: ReactNode }) {
   return (
     <nav className="module-bar" aria-label="바로가기">
@@ -35,6 +35,7 @@ export function InfoCard({
   autoFocus = false,
   onEditChange,
   onEditKey,
+  onDoubleClick,
 }: {
   label: string;
   value: string;
@@ -46,10 +47,13 @@ export function InfoCard({
   autoFocus?: boolean;
   onEditChange?: (v: string) => void;
   onEditKey?: (key: string) => void;
+  /** 값 더블클릭 → 그 카드 편집 시작 (시설 표와 같은 방식) */
+  onDoubleClick?: () => void;
 }) {
   const editing = editValue !== undefined;
   return (
-    <div className={`info-card${editing ? ' info-card--editing' : ''}`}>
+    <div className={`info-card${editing ? ' info-card--editing' : ''}${onDoubleClick ? ' info-card--editable' : ''}`} onDoubleClick={onDoubleClick}
+      title={onDoubleClick ? '더블클릭해서 고치기' : undefined}>
       <span className="info-card__icon">{icon}</span>
       <div className="info-card__texts">
         <p className="info-card__label t-body-14-medium">{label}</p>

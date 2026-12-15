@@ -4,9 +4,9 @@ import { IconCheckCircle14, IconChevronDown14, IconPlus14 } from '../icons';
 import { Button } from './Button';
 
 /** Figma `Save State` — "이 브라우저에 저장됨 HH:MM" */
-export function SaveState({ label, error = false }: { label: string; error?: boolean }) {
+export function SaveState({ label, error = false, detail }: { label: string; error?: boolean; detail?: string }) {
   return (
-    <span className={`save-state t-label-12-regular${error ? ' save-state--error' : ''}`} role="status">
+    <span className={`save-state t-label-12-regular${error ? ' save-state--error' : ''}`} role="status" title={detail}>
       {!error && <IconCheckCircle14 />}
       {label}
     </span>
@@ -14,7 +14,7 @@ export function SaveState({ label, error = false }: { label: string; error?: boo
 }
 
 /** Figma `Top Bar` — 로고 + 제목 / (저장 안 된 변경 N건) 저장 상태 · 저장 · 백업 */
-export function TopBar({ saveLabel, saveError = false, unsavedCount, onSave, onBackup, onHome, onBack }: { saveLabel: string; saveError?: boolean; unsavedCount: number; onSave: () => void; onBackup: () => void; onHome?: () => void; onBack?: () => void }) {
+export function TopBar({ saveLabel, saveError = false, saveDetail, unsavedCount, onSave, onBackup, onHome, onBack }: { saveLabel: string; saveError?: boolean; saveDetail?: string; unsavedCount: number; onSave: () => void; onBackup: () => void; onHome?: () => void; onBack?: () => void }) {
   return (
     <header className="top-bar">
       {onHome ? (
@@ -37,7 +37,7 @@ export function TopBar({ saveLabel, saveError = false, unsavedCount, onSave, onB
             저장 안 된 변경 {unsavedCount}건
           </span>
         )}
-        <SaveState label={saveLabel} error={saveError} />
+        <SaveState label={saveLabel} error={saveError} {...(saveDetail ? { detail: saveDetail } : {})} />
         {/* 명세 순서는 백업 → 저장이지만 Figma 화면(558:7003)은 저장 → 백업 순서라 Figma를 따릅니다. */}
         <Button variant="primary" size="m" onClick={onSave} disabled={unsavedCount === 0} style={{ width: 103 }}>
           저장

@@ -52,10 +52,10 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1100, 768]] as const) 
     await go('기본정보');
     await page.getByRole('button', { name: /^지도 편집/ }).click();
     const floor = page.getByRole('article', { name: '합성 1층 층' });
-    const manage = floor.getByLabel('합성 1층 층 관리');
+    await floor.getByRole('button', { name: '지도 편집' }).click();
+    const manage = page.getByRole('button', { name: '합성 1층 메뉴' });
     await manage.click();
-    const edit = floor.getByRole('button', { name: '층 정보 수정' });
-    await edit.click();
+    await page.getByRole('menuitem', { name: '층 정보 수정' }).click();
     const dialog = page.getByRole('dialog', { name: '층 정보 수정' });
     await expect(dialog.getByLabel('축척 근거')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -143,11 +143,11 @@ test('실제 메뉴 ID로 분류하고 편의시설 표의 검색 및 10행 페�
   await expect(page.getByRole('region', { name: '고급 편집' }).getByRole('button', { name: '호환 편집 열기' })).toBeVisible();
 
   await nav.getByRole('button', { name: '기본정보', exact: true }).click();
-  await page.getByRole('button', { name: /^경로 미리보기/ }).click();
-  await expect(page.getByLabel('층과 구간')).toContainText('공통 경로 엔진');
-  await expect(page.getByLabel('미리보기 사례')).toHaveCount(0);
-  await page.getByRole('button', { name: '기본정보로 돌아가기' }).click();
+  // 경로 미리보기 바로가기는 숨김 (피그마 Module Bar 558:3370) — 지도 편집·길안내 두 카드만
   await expect(nav.getByRole('button', { name: '기본정보' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: /^경로 미리보기/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^지도 편집/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^길안내/ })).toBeVisible();
 });
 
 test('편의시설 분류에서 식당·보관소 목적지와 연결 메뉴를 생성, 수정, 삭제하고 복원합니다', async ({ page }) => {

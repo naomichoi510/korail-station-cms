@@ -12,8 +12,8 @@ export type FloorDialog = { mode: 'add' } | { mode: Exclude<FloorAction, 'delete
 const assetPath = (ws: StationWorkspace, floor: Floor) =>
   ws.draft.data.assets.find(a => a.id === floor.mapAssetId)?.path;
 
-export function LiveFloors({ ws, onOpen, onManage, onAdd, assetUrls }: {
-  ws: StationWorkspace; onOpen: (id: string) => void; onManage: (id: string, action: FloorAction) => void;
+export function LiveFloors({ ws, onOpen, onAdd, assetUrls }: {
+  ws: StationWorkspace; onOpen: (id: string) => void;
   onAdd: () => void; assetUrls: ReadonlyMap<string, string>;
 }) {
   return <FloorListScreen floors={ws.draft.data.floors.map(f => ({
@@ -21,7 +21,7 @@ export function LiveFloors({ ws, onOpen, onManage, onAdd, assetUrls }: {
     svgName: assetPath(ws, f) ?? '미등록',
     sourceName: ws.meta.privateEditor?.floors?.[f.id]?.plan?.name ?? '이 브라우저에 미등록',
     scaleText: f.metersPerUnit === null ? '미입력' : `1단위 = ${f.metersPerUnit} m`,
-  }))} onOpen={onOpen} onManage={onManage} onAdd={onAdd} />;
+  }))} onOpen={onOpen} onAdd={onAdd} />;
 }
 
 export function confirmFloorDeletion(ws: StationWorkspace, id: string, apply: (r: CommandResult) => boolean) {

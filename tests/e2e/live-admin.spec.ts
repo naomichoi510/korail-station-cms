@@ -17,12 +17,13 @@ function panel(page: Page, name: string) {
 async function createStation(page: Page, id: string) {
   await page.getByRole('button', { name: /^역 선택:/ }).click();
   await expect(page.getByRole('option', { name: /TEST/ })).toHaveCount(0);
-  await page.getByRole('button', { name: '역 추가' }).click();
-  const form = page.getByRole('form', { name: '역 추가' });
-  await form.getByRole('textbox', { name: '역 이름 한국어' }).fill('합성 검증역');
+  await page.getByRole('button', { name: '새 역 추가' }).click();
+  const form = page.getByRole('dialog', { name: '새 역 추가' });
+  await form.getByRole('textbox', { name: '역 이름 한국어' }).fill(`합성 검증역 ${id}`);
   await form.getByRole('textbox', { name: '역 이름 영어' }).fill('Synthetic test station');
-  await form.getByRole('textbox', { name: '역 ID' }).fill(id);
+  await form.getByRole('textbox', { name: '역 코드' }).fill(id);
   await form.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(form).toHaveCount(0);
   await expect(page.getByTestId('live-draft')).toContainText(id);
 }
 
@@ -33,6 +34,9 @@ async function addFloor(page: Page, number: number) {
   await form.getByLabel('이름 한국어').fill(`합성 ${number}층`);
   await form.getByLabel('이름 영어').fill(`Synthetic floor ${number}`);
   await form.getByLabel('지도 SVG 파일').setInputFiles(safeMap);
+  // 새 층은 축척 필수 (피그마 989:9115)
+  await form.getByLabel('지도 1단위 = ? m').fill('0.1');
+  await form.getByLabel('축척 근거').fill(`SCALE-${number}`);
   await form.getByRole('button', { name: '층 추가', exact: true }).click();
   await expect(form).toHaveCount(0);
 }
@@ -101,14 +105,16 @@ test('관리자 메뉴와 역 편집 글자가 배경에 묻히지 않고 키보
   const emptyFacility = page.getByText('아직 등록된 시설이 없어요', { exact: true });
   await expect(emptyFacility).toBeInViewport();
 
-  const toggle = page.locator('.live-station-edit summary');
-  const form = page.getByRole('form', { name: '역 이름 수정' });
-  await expect(form).toBeHidden();
-  await toggle.focus();
-  await expect(toggle).toHaveCSS('outline-style', 'solid');
-  await page.keyboard.press('Enter');
+  // 역 이름 자리 더블클릭 → 역 정보 수정 창 (피그마 981:8574), 역 코드는 읽기 전용
+  const form = page.getByRole('dialog', { name: '역 정보 수정' });
+  await expect(form).toHaveCount(0);
+  await station.dblclick();
   await expect(form).toBeInViewport();
   await expect(form.getByLabel('역 이름 한국어')).toHaveValue('대전역');
+  await expect(form.getByLabel('역 코드')).toHaveAttribute('readonly', '');
+  await expect(form.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
 });
 
 test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를 편집하고 ZIP과 새 탭에서 복원합니다', async ({ page, browser }) => {
@@ -121,20 +127,23 @@ test('신규 관리자 화면에서 지도와 단방향 안내·QR·목적지를
   await addFloor(page, 1);
   await addFloor(page, 2);
   await addFloor(page, 3);
+  // 층 카드에는 메뉴가 없고(피그마 558:8018), 지도 편집 화면의 층 ⋮ 메뉴에서 관리
   const thirdFloor = page.getByRole('article', { name: '합성 3층 층' });
-  await thirdFloor.getByLabel('합성 3층 층 관리').click();
+  await thirdFloor.getByRole('button', { name: '지도 편집' }).click();
+  await page.getByRole('button', { name: '합성 3층 메뉴' }).click();
   page.once('dialog', dialog => dialog.accept());
-  await thirdFloor.getByRole('button', { name: '층 삭제', exact: true }).click();
-  await expect(thirdFloor).toHaveCount(0);
-  const firstFloor = page.getByRole('article', { name: '합성 1층 층' });
-  await firstFloor.getByLabel('합성 1층 층 관리').click();
-  await firstFloor.getByRole('button', { name: '층 정보 수정' }).click();
+  await page.getByRole('menuitem', { name: '층 삭제', exact: true }).click();
+  await expect(page.getByRole('button', { name: '합성 3층 메뉴' })).toHaveCount(0);
+  await page.getByRole('button', { name: '합성 1층 메뉴' }).click();
+  await page.getByRole('menuitem', { name: '층 정보 수정' }).click();
   const info = page.getByRole('dialog', { name: '층 정보 수정' });
   await info.getByLabel('이름 한국어').fill('합성 출발층');
   await info.getByLabel('지도 1단위 = ? m').fill('0.25');
   await info.getByLabel('축척 근거').fill('합성 검증 근거');
   await info.getByRole('button', { name: '저장', exact: true }).click();
   await expect(info).toHaveCount(0);
+  await page.getByRole('button', { name: '층 목록', exact: true }).click();
+  await expect(page.getByRole('article', { name: '합성 3층 층' })).toHaveCount(0);
 
   const updatedFloor = page.getByRole('article', { name: '합성 출발층 층' });
   await expect(updatedFloor.getByText('1단위 = 0.25 m')).toBeVisible();
@@ -328,10 +337,11 @@ test('저장이 실패하면 완료를 표시하지 않고 같은 초안 수동 
   await expect(status).not.toContainText('저장됨');
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(status).toContainText('이 브라우저에 저장됨');
-  await page.getByText('역 이름 수정', { exact: true }).click();
-  const name = page.getByRole('form', { name: '역 이름 수정' });
+  await page.getByRole('button', { name: /^역 선택:/ }).dblclick();
+  const name = page.getByRole('dialog', { name: '역 정보 수정' });
   await name.getByLabel('역 이름 한국어').fill('갱신된 합성역');
-  await name.getByRole('button', { name: '역 이름 적용' }).click();
+  await name.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(name).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^역 선택: 갱신된 합성역/ })).toBeVisible();
   await expect(status).toContainText('이 브라우저에 저장됨');
   await page.reload();

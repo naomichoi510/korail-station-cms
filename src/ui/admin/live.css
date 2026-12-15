@@ -55,14 +55,7 @@
 .live-admin .floor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(246px, 100%), 1fr)); align-items: stretch; }
 .live-admin .floor-card, .live-admin .add-floor-card { width: auto; min-width: 0; }
 .live-admin .floor-card__button { margin-top: auto; height: 32px; }
-.live-admin .floor-card__names { position: relative; padding-right: 34px; }
-.floor-card__menu { position: absolute; top: 0; right: 0; z-index: 1; }
-.floor-card__menu summary { display: grid; cursor: pointer; place-items: center; min-width: 32px; min-height: 32px; list-style: none; border-radius: var(--radius-8); background: var(--neutral-50); }
-.floor-card__menu summary::-webkit-details-marker { display: none; }
-.floor-card__actions { position: absolute; right: 0; width: max-content; padding: 6px; border-radius: var(--radius-8); background: var(--neutral-0); box-shadow: var(--shadow-card); }
-.live-admin .floor-card__actions button { display: block; min-height: 32px; width: 100%; padding: 4px 10px; font-size: 13px; text-align: left; border-radius: var(--radius-6); }
-.live-admin .floor-card__actions button:hover { background: var(--neutral-50); }
-.live-admin .floor-card__actions .floor-card__danger { color: var(--red-500); }
+.live-admin .floor-card__names { position: relative; }
 .workspace-floor-dialog { padding: 0; max-width: calc(100vw - 40px); max-height: calc(100dvh - 32px); border: 0; border-radius: 16px; background: var(--neutral-0); box-shadow: var(--shadow-card); color: var(--neutral-900); }
 .workspace-floor-dialog::backdrop { background: rgb(23 36 53 / 42%); }
 .live-admin .workspace-floor-dialog .modal--floor { max-height: calc(100dvh - 32px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
@@ -184,17 +177,12 @@
 .live-admin .live-controls .file-btn { background: var(--blue-600); color: var(--neutral-0); }
 .live-admin .live-controls :is(.btn-secondary, .btn-danger):disabled { background: var(--neutral-100); color: var(--neutral-600); cursor: not-allowed; }
 .live-admin .live-controls .file-btn:focus-within,
-.live-admin :is(.live-controls button, .live-station-edit summary):focus-visible {
+.live-admin .live-controls button:focus-visible {
   outline: 2px solid var(--blue-600);
   outline-offset: 2px;
 }
 
 .live-admin .home-panel .station-select { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-width: 100%; }
-.live-station-edit summary { cursor: pointer; width: fit-content; padding: 5px 0; }
-.live-admin .home-panel .station-select:has(.live-station-edit[open]) { width: 100%; align-items: flex-start; }
-.live-station-edit[open] { flex: 0 1 min(100%, 480px); }
-.live-station-edit[open] form { margin-top: 6px; padding: 12px; background: var(--neutral-50); border-radius: var(--radius-12); }
-.live-station-edit input { width: 100%; min-width: 0; }
 .live-admin .home-section--facilities .table-empty { padding: 24px 12px; }
 .live-admin .home-section--facilities .table-empty__desc { color: var(--neutral-600); }
 .live-admin .notice { position: static; max-width: none; }

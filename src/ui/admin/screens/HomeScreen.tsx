@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LinkButton } from '../components/Button';
 import { FilterChip, StatusBadge } from '../components/Controls';
 import { StationDropdown } from '../components/Dropdown';
+import { StationModal } from '../components/StationModal';
 import { InfoCard, Module, ModuleBar } from '../components/Module';
 import { Pagination, TableCell, TableCellField, TableEmpty, TableRow } from '../components/Table';
 import { ITEM_STATUS_LABEL, type ItemStatus } from '../data/itemRow';
-import { IconChevronRight16, IconEye22, IconLayers22, IconRoute22, IconStar, IconStationChevron } from '../icons';
+import { IconChevronRight16, IconLayers22, IconRoute22, IconStar, IconStationChevron } from '../icons';
 
-export type HomeShortcut = 'map' | 'route' | 'preview';
+export type HomeShortcut = 'map' | 'route';
 
 /** 시설 운영 정보 표 한 줄 (편의시설 분류의 행을 읽기 전용으로) */
 export interface FacilityStatusRow {
@@ -25,10 +26,10 @@ type OperatingInfoTile =
   | { label: string; unavailable: true };
 
 export interface HomeScreenProps {
-  stations: { id: string; name: string }[];
+  stations: { id: string; name: string; nameEn?: string }[];
   stationId: string;
-  stationEditor?: ReactNode;
-  previewEnabled?: boolean;
+  /** 역 이름 더블클릭 → 역 정보 수정 창. 실패하면 안내 문구 */
+  onRenameStation?: (nameKo: string, nameEn: string) => string | null;
   onStationChange: (id: string) => void;
   /** 역 추가 — 기존 createStation 규칙(역 ID 영문 대문자). 실패하면 안내 문구 */
   onCreateStation: (id: string, nameKo: string, nameEn: string) => string | null;
@@ -48,21 +49,33 @@ const COLS = { name: 190, floor: 120, hours: 190, closed: 130, status: 120 } as 
 // Figma 예시는 한 페이지 5줄(1·2·3 페이지)
 const PAGE_SIZE = 5;
 
-/** 기본정보 (Figma 558:7030) — 역 선택, 바로가기 3개, 역 운영 정보, 시설 운영 정보. 직접 수정하는 칸 없음 */
+/**
+ * 기본정보 (Figma 558:7030) — 역 선택(드롭다운 · 새 역 추가 창 · 이름 더블클릭 수정 창), 바로가기 2개,
+ * 역 운영 정보(카드 값 더블클릭 수정), 시설 운영 정보. 경로 미리보기 바로가기는 사용자 결정으로 숨김(카드 크기 유지)
+ */
 export function HomeScreen(p: HomeScreenProps) {
   const [stationOpen, setStationOpen] = useState(false);
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [page, setPage] = useState(1);
   const stationRef = useRef<HTMLDivElement>(null);
+  const [stationModal, setStationModal] = useState<'add' | 'edit' | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ value: string; english: string }[] | null>(null);
-  const beginInfoEdit = () => setDraft(p.operatingInfo.map(info => info.unavailable
+  const [focusIndex, setFocusIndex] = useState(0);
+  const beginInfoEdit = (index = 0) => (setFocusIndex(index), setDraft(p.operatingInfo.map(info => info.unavailable
     ? { value: '', english: '' }
-    : { value: info.value, english: info.english ?? '' }));
+    : { value: info.value, english: info.english ?? '' })));
   const commitInfo = () => {
     if (draft && p.onOperatingInfoChange(draft.map(v => v.value.trim()), draft.map(v => v.english.trim())) === false) return;
     setDraft(null);
   };
   const station = p.stations.find((s) => s.id === p.stationId);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
   useEffect(() => {
     if (!stationOpen) return;
@@ -85,7 +98,14 @@ export function HomeScreen(p: HomeScreenProps) {
     <section className="home-panel" aria-label="기본정보">
       <div className="home-panel__top">
         <div className="station-select" ref={stationRef}>
-          <button type="button" className="station-select__button" aria-haspopup="listbox" aria-expanded={stationOpen} aria-label={`역 선택: ${station?.name ?? ''}`} onClick={() => setStationOpen(!stationOpen)}>
+          <button type="button" className="station-select__button" aria-haspopup="listbox" aria-expanded={stationOpen} aria-label={`역 선택: ${station?.name ?? ''}`}
+            title={p.onRenameStation && station ? '더블클릭하면 역 정보를 고칠 수 있어요' : undefined}
+            onClick={() => setStationOpen(!stationOpen)}
+            onDoubleClick={() => {
+              if (!p.onRenameStation || !station) return;
+              setStationOpen(false);
+              setStationModal('edit');
+            }}>
             <h1 className="t-display-40-bold">{station?.name ?? '역 없음'}</h1>
             <IconStationChevron className="station-select__chevron" />
           </button>
@@ -98,23 +118,32 @@ export function HomeScreen(p: HomeScreenProps) {
                 setPage(1);
                 p.onStationChange(id);
               }}
-              onCreate={(id, ko, en) => {
-                const problem = p.onCreateStation(id, ko, en);
-                if (!problem) {
-                  setStationOpen(false);
-                  setPage(1);
-                }
-                return problem;
+              onAdd={() => {
+                setStationOpen(false);
+                setStationModal('add');
               }}
             />
           )}
-          {p.stationEditor}
+          {stationModal && (
+            <StationModal
+              mode={stationModal}
+              {...(stationModal === 'edit' && station ? { initial: { code: station.id, nameKo: station.name, nameEn: station.nameEn ?? '' } } : {})}
+              existing={p.stations.map((s) => ({ code: s.id, nameKo: s.name }))}
+              onCancel={() => setStationModal(null)}
+              onSubmit={({ code, nameKo, nameEn }) => {
+                const problem = stationModal === 'add' ? p.onCreateStation(code, nameKo, nameEn) : (p.onRenameStation?.(nameKo, nameEn) ?? null);
+                if (problem) return problem;
+                setStationModal(null);
+                setPage(1);
+                if (stationModal === 'add') setToast(`${nameKo}을 추가했어요`);
+                return null;
+              }}
+            />
+          )}
         </div>
         <ModuleBar>
           <Module icon={<IconLayers22 />} title="지도 편집" description="층별 평면도와 시설 위치 편집" onClick={() => p.onShortcut('map')} />
           <Module icon={<IconRoute22 />} title="길안내" description="출발지–목적지 안내 경로 설정" onClick={() => p.onShortcut('route')} />
-          <Module icon={<IconEye22 />} title="경로 미리보기" description={p.previewEnabled ? '경로 미리보기 지원 상태 확인' : '이용자 화면 기준으로 경로 확인'}
-            disabled={!p.previewEnabled} disabledHint="경로 미리보기를 열 수 없습니다" onClick={() => p.onShortcut('preview')} />
         </ModuleBar>
       </div>
 
@@ -129,15 +158,23 @@ export function HomeScreen(p: HomeScreenProps) {
               </LinkButton>
               <LinkButton onClick={commitInfo}>완료</LinkButton>
             </>
-          ) : p.operatingInfo.some(tile => !tile.unavailable) ? <LinkButton onClick={beginInfoEdit}>수정</LinkButton> : null}
+          ) : p.operatingInfo.some(tile => !tile.unavailable) ? <LinkButton onClick={() => beginInfoEdit(0)}>수정</LinkButton> : null}
         </div>
-        <div className="info-card-row">
+        <div
+          className="info-card-row"
+          onBlur={(e) => {
+            // 바깥 클릭 = 반영 (Figma 988:9096). 카드 사이 이동과 이 섹션의 취소·저장 버튼은 제외
+            const scope = e.currentTarget.closest('.home-section') ?? e.currentTarget;
+            if (draft && !scope.contains(e.relatedTarget as Node | null)) commitInfo();
+          }}
+        >
           {p.operatingInfo.map((info, index) => {
             if (info.unavailable) return <InfoCard key={info.label} label={info.label} value="" unavailable />;
             const edit = draft?.[index];
             return <InfoCard key={info.label} label={info.label} value={info.value || info.english || ''}
+              {...(draft ? {} : { onDoubleClick: () => beginInfoEdit(index) })}
               {...(edit ? {
-                editValue: edit.value, autoFocus: index === 0,
+                editValue: edit.value, autoFocus: index === focusIndex,
                 onEditChange: (value: string) => setDraft(current => current?.map((row, i) => i === index ? { ...row, value } : row) ?? null),
                 onEditKey: (key: string) => key === 'Enter' ? commitInfo() : key === 'Escape' ? setDraft(null) : undefined,
                 ...(info.english === undefined ? {} : {
@@ -208,6 +245,11 @@ export function HomeScreen(p: HomeScreenProps) {
         </div>
         {rows.length > 0 && <Pagination page={cur} pageCount={pageCount} onChange={setPage} />}
       </div>
+      {toast && (
+        <div className="preview-toast" role="status">
+          {toast}
+        </div>
+      )}
     </section>
   );
 }

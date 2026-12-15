@@ -63,9 +63,15 @@ test('원본 PDF 등록·교체와 축척 계산은 새로고침에서 유지되
     }
     return floor;
   }
+  // 층 카드에는 메뉴가 없음(피그마 558:8018) — 지도 편집 화면의 층 ⋮ 메뉴로 관리
+  async function floorMenu(item: string) {
+    await card.getByRole('button', { name: '지도 편집' }).click();
+    await page.getByRole('button', { name: '합성 1층 메뉴' }).click();
+    await page.getByRole('menuitem', { name: item }).click();
+  }
+  const backToFloors = () => page.getByRole('button', { name: '층 목록', exact: true }).click();
   let card = await floors();
-  await card.locator('summary[aria-label="합성 1층 층 관리"]').click();
-  await card.getByRole('button', { name: '층 정보 수정' }).click();
+  await floorMenu('층 정보 수정');
   const modal = page.getByRole('dialog', { name: '층 정보 수정' });
   const original = 'private-calibration-sample.pdf';
   await modal.getByLabel('원본 평면도 파일').setInputFiles({
@@ -84,6 +90,7 @@ test('원본 PDF 등록·교체와 축척 계산은 새로고침에서 유지되
   await expect(modal.getByRole('button', { name: '저장', exact: true })).toBeInViewport();
   if (evidence) await page.screenshot({ path: join(evidence, 'floor-calibration.png') });
   await modal.getByRole('button', { name: '저장', exact: true }).click();
+  await backToFloors();
   await expect(card).toContainText(original);
   await saveCompleted(page);
   const backup = await zip(page);
@@ -95,20 +102,20 @@ test('원본 PDF 등록·교체와 축척 계산은 새로고침에서 유지되
   await page.reload();
   card = await floors();
   await expect(card).toContainText(original);
-  await card.locator('summary[aria-label="합성 1층 층 관리"]').click();
-  await card.getByRole('button', { name: '층 정보 수정' }).click();
+  await floorMenu('층 정보 수정');
   await expect(modal).toContainText('저장한 기준점');
   const originalDownload = page.waitForEvent('download');
   await modal.getByRole('link', { name: '원본 평면도 내려받기' }).click();
   expect((await originalDownload).suggestedFilename()).toBe(original);
   await modal.getByRole('button', { name: '취소' }).click();
-  await card.locator('summary[aria-label="합성 1층 층 관리"]').click();
-  await card.getByRole('button', { name: '원본 평면도 등록·교체' }).click();
+  await page.getByRole('button', { name: '합성 1층 메뉴' }).click();
+  await page.getByRole('menuitem', { name: '원본 평면도 등록·교체' }).click();
   const replacement = page.getByRole('dialog', { name: '평면도 교체' });
   await replacement.getByLabel('원본 평면도 파일').setInputFiles(photo);
   await expect(replacement).toContainText('TEST-A101.png');
   await replacement.getByRole('button', { name: '교체', exact: true }).click();
   await saveCompleted(page);
+  await backToFloors();
   await expect(card).toContainText('TEST-A101.png');
 
   const restored = await browser.newPage({ viewport: { width: 1440, height: 900 } });
